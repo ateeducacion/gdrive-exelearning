@@ -121,7 +121,7 @@ export async function renderViewerMode(
 
     transitionToEditor = async () => {
       status.set(t('status.openingEditor'));
-      await teardownViewerSession();
+      teardownViewerSession();
       host.replaceChildren();
       setOpenMode('editor');
       await renderEditorMode(root, {
@@ -182,23 +182,21 @@ export async function renderViewerMode(
       return;
     }
 
-    mounted = await mountPackage(host, {
+    mounted = mountPackage(host, {
       entries,
+      bytes,
       indexEntry: validation.shape.indexEntry ?? 'index.html',
       filename: metadata.name,
     });
     status.set(t('status.previewLoaded'), 'success');
   }
 
-  async function teardownViewerSession(): Promise<void> {
-    await mounted?.teardown();
+  function teardownViewerSession(): void {
+    mounted?.teardown();
     mounted = null;
   }
 
-  window.addEventListener('beforeunload', () => {
-    // Best-effort cleanup. The SW also drops sessions when the tab closes.
-    void teardownViewerSession();
-  });
+  window.addEventListener('beforeunload', teardownViewerSession);
 }
 
 function isLegacyElpFilename(name: string): boolean {

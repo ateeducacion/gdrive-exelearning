@@ -169,10 +169,6 @@ const va: Messages = {
   'error.missingContent': 'Falta el contingut del fitxer de Drive.',
   'error.noUploadSession':
     'Drive no ha retornat cap URL de sessió de pujada reprenible.',
-  'error.swUnavailable':
-    'Els Service Workers no estan disponibles en este context del navegador.',
-  'error.swInactive': 'El Service Worker d’eXeLearning no està actiu.',
-  'error.swRejected': 'El Service Worker ha rebutjat el missatge.',
   'error.notZip': 'No és un fitxer ZIP',
   'error.zipDecode': 'Error en descomprimir el ZIP',
   'error.tooManyEntries': 'El paquet té més de {max} entrades',

@@ -15,7 +15,7 @@ import { renderErrorCard, renderPublicViewerPage } from '../ui/viewer-shell';
 /**
  * `/view?fileId=…[&resourceKey=…]`: the students-facing, no-login viewer.
  * Downloads a publicly shared `.elpx` with the API key alone and renders it
- * through the same Service Worker runtime as the Drive preview.
+ * through the same isolated reader as the Drive preview.
  */
 export async function renderPublicView(root: HTMLElement): Promise<void> {
   const { fileId, resourceKey } = parsePublicViewParams(
@@ -47,12 +47,13 @@ export async function renderPublicView(root: HTMLElement): Promise<void> {
       throw new Error(validation.error ?? t('viewer.packageUnreadable'));
     }
 
-    const mounted = await mountPackage(host, {
+    const mounted = mountPackage(host, {
       entries,
+      bytes,
       indexEntry: validation.shape.indexEntry ?? 'index.html',
       filename: metadata.name,
     });
-    window.addEventListener('beforeunload', () => void mounted.teardown());
+    window.addEventListener('beforeunload', mounted.teardown);
     status.set(t('status.loaded'), 'success');
   } catch (error) {
     const message = describePublicViewError(error);

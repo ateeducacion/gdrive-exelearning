@@ -170,10 +170,6 @@ const eu: Messages = {
   'error.missingContent': 'Driveko fitxategiaren edukia falta da.',
   'error.noUploadSession':
     'Drivek ez du berrekiteko igoera-saioaren URLrik itzuli.',
-  'error.swUnavailable':
-    'Service Workerrak ez daude erabilgarri nabigatzailearen testuinguru honetan.',
-  'error.swInactive': 'eXeLearningen Service Workerra ez dago aktibo.',
-  'error.swRejected': 'Service Workerrak mezua ukatu du.',
   'error.notZip': 'Ez da ZIP fitxategi bat',
   'error.zipDecode': 'ZIP deskonpresioak huts egin du',
   'error.tooManyEntries': 'Paketeak {max} sarrera baino gehiago ditu',

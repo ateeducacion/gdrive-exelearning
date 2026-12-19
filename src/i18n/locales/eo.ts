@@ -168,10 +168,6 @@ const eo: Messages = {
   'error.missingContent': 'Mankas la enhavo de la Drive-dosiero.',
   'error.noUploadSession':
     'Drive ne redonis URL de rekomencebla alŝuta seanco.',
-  'error.swUnavailable':
-    'Service Workers ne disponeblas en ĉi tiu retumila kunteksto.',
-  'error.swInactive': 'La Service Worker de eXeLearning ne estas aktiva.',
-  'error.swRejected': 'La Service Worker rifuzis la mesaĝon.',
   'error.notZip': 'Ne estas ZIP-arkivo',
   'error.zipDecode': 'ZIP-malkodado malsukcesis',
   'error.tooManyEntries': 'La pakaĵo havas pli ol {max} erojn',

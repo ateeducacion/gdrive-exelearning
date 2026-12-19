@@ -52,6 +52,12 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ci-client-id.apps.googleusercontent.com
           VITE_GOOGLE_API_KEY: ci-api-key
 
+      - name: Test the isolated Drive viewer
+        run: |
+          npm run verify:player
+          npx playwright install --with-deps chromium
+          npm run test:viewer
+
       - name: Verify production bundle
         run: |
           test -f dist/index.html

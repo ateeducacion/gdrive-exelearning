@@ -169,10 +169,6 @@ const pt: Messages = {
   'error.missingContent': 'Falta o conteúdo do ficheiro do Drive.',
   'error.noUploadSession':
     'O Drive não devolveu um URL de sessão de carregamento retomável.',
-  'error.swUnavailable':
-    'Os Service Workers não estão disponíveis neste contexto do navegador.',
-  'error.swInactive': 'O Service Worker do eXeLearning não está ativo.',
-  'error.swRejected': 'O Service Worker rejeitou a mensagem.',
   'error.notZip': 'Não é um arquivo ZIP',
   'error.zipDecode': 'Falha ao descomprimir o ZIP',
   'error.tooManyEntries': 'O pacote tem mais de {max} entradas',

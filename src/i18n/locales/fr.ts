@@ -173,10 +173,6 @@ const fr: Messages = {
   'error.missingContent': 'Contenu du fichier Drive manquant.',
   'error.noUploadSession':
     'Drive n’a pas renvoyé d’URL de session d’envoi reprenable.',
-  'error.swUnavailable':
-    'Les Service Workers ne sont pas disponibles dans ce contexte de navigateur.',
-  'error.swInactive': 'Le Service Worker eXeLearning n’est pas actif.',
-  'error.swRejected': 'Le Service Worker a rejeté le message.',
   'error.notZip': 'Ce n’est pas une archive ZIP',
   'error.zipDecode': 'Échec du décodage ZIP',
   'error.tooManyEntries': 'Le paquet contient plus de {max} entrées',

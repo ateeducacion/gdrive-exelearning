@@ -169,10 +169,6 @@ const gl: Messages = {
   'error.missingContent': 'Falta o contido do ficheiro de Drive.',
   'error.noUploadSession':
     'Drive non devolveu unha URL de sesión de subida retomable.',
-  'error.swUnavailable':
-    'Os Service Workers non están dispoñibles neste contexto do navegador.',
-  'error.swInactive': 'O Service Worker de eXeLearning non está activo.',
-  'error.swRejected': 'O Service Worker rexeitou a mensaxe.',
   'error.notZip': 'Non é un ficheiro ZIP',
   'error.zipDecode': 'Fallo ao descomprimir o ZIP',
   'error.tooManyEntries': 'O paquete ten máis de {max} entradas',

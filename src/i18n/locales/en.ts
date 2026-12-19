@@ -166,10 +166,6 @@ const en = {
   'error.missingContent': 'Missing Drive file content.',
   'error.noUploadSession':
     'Drive did not return a resumable upload session URL.',
-  'error.swUnavailable':
-    'Service Workers are not available in this browser context.',
-  'error.swInactive': 'The eXeLearning Service Worker is not active.',
-  'error.swRejected': 'Service Worker rejected the message.',
   'error.notZip': 'Not a ZIP archive',
   'error.zipDecode': 'ZIP decode failed',
   'error.tooManyEntries': 'Package has more than {max} entries',
