@@ -86,12 +86,11 @@ export function mountPackage(
     );
     const body = replacePdfEmbedsWithLinks(html, files, path, 'PDF');
     page = path;
-    loadPreviewDocument(
-      frame,
-      body + '<script>' + links + '</script>',
-      assets,
-      { page, images: inventory.images, url },
-    );
+    loadPreviewDocument(frame, `${body}<script>${links}</script>`, assets, {
+      page,
+      images: inventory.images,
+      url,
+    });
   }
 
   function receive(event: MessageEvent) {

@@ -68,6 +68,7 @@ try {
     );
     assert.equal(await frame.locator('title').textContent(), 'null:false');
     assert.equal(await frame.locator('iframe[src*="youtube.com"]').count(), 0);
+    await frame.getByRole('button').first().waitFor();
     await frame.getByText('Next').click();
     const attachment = frame.getByText('Attachment');
     assert.equal(
