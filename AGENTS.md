@@ -7,14 +7,10 @@ These are natural-language guidelines for agents to follow when developing the `
 ## Project conventions
 
 - This project is a **static Vite + TypeScript web app**. Do not add a backend, server-side session storage, server-side secrets, or refresh-token flow.
-- The "treat `.elpx` as binary, do not unzip" rule has **one** narrow
-  exception: extracting `screenshot.png` after a successful save in order to
-  push it as a Drive thumbnail (`contentHints.thumbnail`). The dedicated
-  `src/elpx/zip-extract.ts` reader only walks the central directory and
-  decompresses a single named entry — it never reads `content.xml`,
-  `content.dtd`, anything inside `idevices/`, or any HTML. Do not extend its
-  use to other entries; if a future feature needs more, ask the maintainer
-  before relaxing the rule further.
+- Keep Drive transfers and editor input binary. Only the read-only viewer
+  unpacks the archive to display exported pages. Keep its file limits and
+  opaque iframe. For thumbnails use the existing single-entry extractor.
+  Leave project XML, editing and export to eXeLearning.
 - The app is published at:
   ```text
   https://exelearning.github.io/gdrive-exelearning/
@@ -26,7 +22,6 @@ These are natural-language guidelines for agents to follow when developing the `
 - Use **plain browser APIs** and minimal dependencies. Do not introduce React, Vue, Angular, server frameworks, Google client SDKs, or state-management libraries unless explicitly requested.
 - Use English for source code, identifiers, comments, documentation, and first-version UI strings.
 - Keep code simple and auditable. Prefer small modules with explicit inputs and clear errors.
-- Keep `.elpx` files as **binary files**. Do not inspect, parse, patch, unzip, regenerate, or edit internals such as `content.xml`.
 - Do not implement a new editor. The editor is the existing eXeLearning static editor installed under `public/editor/`.
 - Do not commit downloaded or built editor files. `public/editor/` should keep only `.gitkeep` tracked.
 
@@ -104,7 +99,7 @@ These are natural-language guidelines for agents to follow when developing the `
 - Keep these variables:
   ```makefile
   EXELEARNING_EDITOR_REPO_URL ?= https://github.com/exelearning/exelearning.git
-  EXELEARNING_EDITOR_REF ?= v4.0.0
+  EXELEARNING_EDITOR_REF ?=
   EXELEARNING_EDITOR_REF_TYPE ?= tag
   EDITOR_SOURCE_DIR := exelearning
   EDITOR_OUTPUT_DIR := $(CURDIR)/public/editor
@@ -217,12 +212,9 @@ These are natural-language guidelines for agents to follow when developing the `
   - `EXELEARNING_READY` — Stage 1, infrastructure ready, capabilities listed.
   - `OPEN_FILE` (parent → editor): `{ type, requestId, data: { bytes, filename } }`.
   - `OPEN_FILE_SUCCESS` / `OPEN_FILE_ERROR` (editor → parent, correlated by `requestId`).
-  - `DOCUMENT_LOADED` — Stage 2, fired exactly **once** during the editor's
-    initial empty-project bootstrap. Subsequent `OPEN_FILE` calls do **not**
-    re-emit it (the underlying `documentReady` Promise can only resolve one
-    time). Treat `OPEN_FILE_SUCCESS` as the "file is ready" signal: the
-    editor sends it from `EmbeddingBridge.handleOpenFile` only after
-    `project.refreshAfterDirectImport()` has completed.
+  - The initial `DOCUMENT_LOADED` can describe a blank document. Enable
+    saving only after the matching `OPEN_FILE_SUCCESS` for the actual file.
+    This also applies to the blank template on the create route.
   - `REQUEST_SAVE` (parent → editor): `{ type, requestId }`.
   - `SAVE_FILE` (editor → parent): `{ type, requestId, bytes, filename, size }` with fields at the top level (not under `data`).
   - `EXELEARNING_EVENT` carries change notifications such as
@@ -239,9 +231,11 @@ These are natural-language guidelines for agents to follow when developing the `
 - Do not copy integration-specific message names such as `WP_REQUEST_SAVE`.
 - Transfer `.elpx` bytes as `ArrayBuffer` and pass them to `postMessage` in the
   transferable list to avoid large copies.
-- Use `'*'` as the `targetOrigin` when posting to the iframe. Because the
-  iframe is loaded via `srcdoc`, its effective origin is `null` and a strict
-  origin check on the parent side would silently drop every message.
+- The trusted editor inherits the app origin via unsandboxed `srcdoc`.
+  Post to the exact origin and verify both source and origin on replies.
+  Only the separate course reader uses an opaque frame.
+- Use the installed editor's native save protocol. Do not replace its bridge.
+  The pinned v4.0.6 template still needs the absolute MathJax base in `srcdoc`.
 
 ### Reference
 
@@ -251,23 +245,6 @@ at `public/app/core/EmbeddingBridge.js`, and the runtime configuration that
 reads `window.__EXE_EMBEDDING_CONFIG__` is at
 `public/app/core/RuntimeConfig.js`. When in doubt about message shape or
 lifecycle, read those files in the cloned editor source rather than guessing.
-
-### v4.0.0 REQUEST_SAVE workaround
-
-`EmbeddingBridge.handleSaveRequest` in v4.0.0 looks up
-`project.exportToElpxBlob()` and `project._yjsBridge.exporter.exportToBlob()`,
-but neither method exists in that build — the real export path is
-`project.exportToElpxViaYjs()` → `bridge.exportToElpx()`, and the latter
-performs a browser-side download (`<a download>` click) instead of returning
-bytes. As a result an unpatched bridge throws `Export not available` for any
-`REQUEST_SAVE`.
-
-`editor-boot.ts` patches the bridge instance after `window.eXeLearning.ready`
-resolves: it replaces `handleSaveRequest` with one that runs
-`window.SharedExporters.createExporter('elpx', …)` directly, awaits its
-`export()`, and posts the resulting `ArrayBuffer` back to the parent as
-`SAVE_FILE`. Drop the patch when the upstream editor exposes a proper
-`exportToElpxBlob` / `exportToBytes` API.
 
 ## Route conventions
 

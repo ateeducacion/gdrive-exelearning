@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ZipReadError } from '../elpx/zip-reader';
 import { DriveApiError } from './drive-api';
 import {
   buildDriveFileUrl,
@@ -51,6 +52,15 @@ describe('parsePublicViewParams', () => {
 });
 
 describe('describePublicViewError', () => {
+  it('localizes structured reader errors with their limits', () => {
+    const error = new ZipReadError('TOO_MANY_ENTRIES', 'error.tooManyEntries', {
+      max: 8,
+    });
+    expect(describePublicViewError(error)).toBe(
+      'Package has more than 8 entries',
+    );
+  });
+
   it('explains a Drive 404 as a file that is not shared publicly', () => {
     expect(
       describePublicViewError(new DriveApiError(404, 'File not found.', null)),

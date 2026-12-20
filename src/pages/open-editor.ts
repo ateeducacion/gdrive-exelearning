@@ -74,8 +74,9 @@ export async function renderEditorMode(
     openButton.disabled = true;
     try {
       await openFromDrive('none');
-    } catch {
+    } catch (error) {
       if (openButton.hidden) {
+        status.set(formatError(error), 'error');
         return;
       }
       openButton.disabled = false;
@@ -145,8 +146,8 @@ export async function renderEditorMode(
         dirty = true;
         status.set(t('status.unsaved'), 'warning');
       }
-      if (message.type === 'REQUEST_SAVE' && canEdit) {
-        void save();
+      if (message.type === 'REQUEST_SAVE') {
+        saveButton.click();
       }
     });
 

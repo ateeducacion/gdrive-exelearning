@@ -75,9 +75,13 @@ integration), see [`SELF-HOSTING.md`](SELF-HOSTING.md).
 
 ## Contributing
 
-See [`AGENTS.md`](AGENTS.md) for the protocol details (postMessage
-shape, hideUI, srcdoc/`<base>` trick, the `REQUEST_SAVE` patch for
-v4.0.0). PRs welcome.
+See [the editor protocol](AGENTS.md#editor-integration-conventions) and
+[the reader build and tests](vendor/README.md). Drive waits for the editor
+to confirm the file import before enabling the Save button or shortcut.
+The native save protocol works with the pinned v4.0.6 editor. Isolating
+unsaved previews inside the editor requires a build containing
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55).
+The Drive reader runs independently on both `/open` and `/view`.
 
 ## Issues and Support
 

@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { readPackage, renderPackage } from '../dist/reader/package-reader.js';
 
 const archive = Buffer.from(
   zipSync({
     'index.html':
       strToU8(`<html><head><script src="theme/init.js"></script></head>
-    <body><a href="html/next.html?q=test#end">Next</a>
+    <body><a href="html/next.html?q=test&exe-teacher=1#end">Next</a>
     <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></body></html>`),
     'theme/init.js': strToU8(
       'document.title = window.origin + ":" + location.search.includes("exe-teacher")',
@@ -21,6 +22,31 @@ const archive = Buffer.from(
     'files/example.txt': strToU8('example'),
   }),
 );
+// The standalone module is also consumed by Omeka S Playground.
+assert.equal(typeof renderPackage, 'function');
+const { entries } = await readPackage(Uint8Array.from(archive).buffer);
+assert.equal(new TextDecoder().decode(entries.get('files/example.txt')), 'example');
+
+// Keep imports and saves pending until the test replies. Exercise the real
+// keyboard bridge in the editor shell, including its initial blank document.
+const editorHtml = `<!doctype html><body tabindex="0"><script>
+  window.requests = [];
+  window.reply = (type, requestId, fields) =>
+    parent.postMessage({ type, requestId, ...fields }, window.origin);
+  addEventListener('message', ({ data }) => {
+    if (data.type === 'OPEN_FILE') {
+      window.openId = data.requestId;
+      reply('OPEN_FILE_SUCCESS', 'stale');
+      document.body.textContent = 'Importing';
+    } else if (data.type === 'REQUEST_SAVE') {
+      requests.push(data.requestId);
+      document.body.textContent = 'Exporting';
+    }
+  });
+  reply('EXELEARNING_READY');
+  reply('DOCUMENT_LOADED', undefined, { projectImported: false });
+</script></body>`;
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
@@ -32,6 +58,7 @@ try {
     let body = archive;
     const errors = [];
     const auth = [];
+    const uploads = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route(/^https:/, async request => {
       const url = new URL(request.request().url());
@@ -45,6 +72,11 @@ try {
       }
       if (url.hostname !== 'www.googleapis.com') return request.abort();
       auth.push(request.request().headers().authorization);
+      if (url.searchParams.has('q'))
+        return request.fulfill({ json: { files: [] } });
+      if (url.searchParams.get('uploadType') === 'media') {
+        uploads.push(request.request().postDataBuffer());
+      }
       if (url.searchParams.get('alt') === 'media')
         return request.fulfill({ body });
       return request.fulfill({
@@ -71,6 +103,7 @@ try {
     await frame.getByRole('button').first().waitFor();
     await frame.getByText('Next').click();
     const attachment = frame.getByText('Attachment');
+    assert.equal(await attachment.evaluate(() => location.search), '?q=test');
     assert.equal(
       await attachment.evaluate(a => getComputedStyle(a).color),
       'rgb(10, 20, 30)',
@@ -92,10 +125,61 @@ try {
         'New page',
       );
     } else {
+      await page.route('**/editor/index.html', request =>
+        request.fulfill({ contentType: 'text/html', body: editorHtml }),
+      );
       await page.locator('#edit-file').click();
       await page.locator('.editor-frame').waitFor({ state: 'attached' });
       assert.equal(await page.locator('.viewer-frame').count(), 0);
       assert.equal(auth.length, 2);
+      const editor = page.frameLocator('.editor-frame').locator('body');
+      const save = page.locator('#save-drive');
+      await editor.filter({ hasText: 'Importing' }).waitFor();
+      await editor.press('Control+s');
+      await editor.evaluate(() =>
+        reply('OPEN_FILE_ERROR', openId, { error: 'Import cancelled' }),
+      );
+      await page.locator('#status[data-kind="error"]')
+        .filter({ hasText: 'Import cancelled' })
+        .waitFor();
+      assert(await save.isDisabled());
+      assert.equal(await page.locator('.editor-frame').count(), 0);
+      assert.equal(await page.locator('.saving-modal--visible').count(), 0);
+
+      await page.goto(server.resolvedUrls.local[0] + 'create/?hl=en');
+      await editor.filter({ hasText: 'Importing' }).waitFor();
+      await editor.press('Meta+s');
+      await editor.evaluate(() => reply('OPEN_FILE_SUCCESS', openId));
+      await page.locator('#save-drive:enabled').waitFor();
+      await editor.press('Control+s');
+      await editor.filter({ hasText: 'Exporting' }).waitFor();
+      assert(await save.isDisabled());
+      await editor.press('Control+s');
+      await editor.evaluate(() =>
+        reply('SAVE_FILE', requests[0], {
+          bytes: new Uint8Array([1, 2, 3]).buffer,
+        }),
+      );
+      await page.locator('#status[data-kind="success"]').waitFor();
+      assert.equal(await editor.evaluate(() => requests.length), 1);
+      assert.deepEqual(uploads, [Buffer.from([1, 2, 3])]);
+
+      // Exercise the installed editor's native save path with the shipped template.
+      await page.unroute('**/editor/index.html');
+      page.setDefaultTimeout(45000);
+      await page.goto(server.resolvedUrls.local[0] + 'create/?hl=en');
+      await page.locator('#save-drive:enabled').waitFor();
+      await save.click();
+      await page.locator('#status[data-kind="success"]').waitFor();
+      assert.equal(uploads.length, 2);
+      body = uploads[1];
+      await page.goto(
+        server.resolvedUrls.local[0] + 'open/?fileId=file123456789&hl=en',
+      );
+      await frame.locator('.page-title')
+        .filter({ hasText: 'New page' })
+        .first()
+        .waitFor();
     }
     assert.deepEqual(errors, []);
     console.log(route, 'passed');

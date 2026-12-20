@@ -76,8 +76,9 @@ export async function renderViewerMode(
     authButton.disabled = true;
     try {
       await openInViewer('none');
-    } catch {
+    } catch (error) {
       if (authButton.hidden) {
+        status.set(formatError(error), 'error');
         return;
       }
       authButton.disabled = false;

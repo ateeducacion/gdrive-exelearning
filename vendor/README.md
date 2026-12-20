@@ -9,14 +9,31 @@ is not required. The installed editor still owns its own editing and preview UI.
   Copy the four files together and review the pinned build hash in package.json
   when upgrading. Run `npm run verify:player`.
 * `preview/` uses the browser utilities from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/3e83b8585981a25411cf6bc9107c3e7eed830f8c/public/app/workarea/interface/elements/preview)
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/ece9fd3d4eb606e1705ad79b9c789fde6494951c/public/app/workarea/interface/elements/preview)
   under the project's AGPL license. Keep these differences when resyncing:
-  omit the teacher query flag, inline escapeHtml from the same commit's
+  accept teacher mode only from the host (always off in Drive),
+  inline escapeHtml from the same commit's
   missingAssetsNotice.js, keep only the child injector from previewExternalMedia
   and reserve its script path. Vite imports the child as text and runs only
   the host bundle in the app.
 
-Run `npx playwright install chromium`, then build with dummy
-VITE_GOOGLE_CLIENT_ID and VITE_GOOGLE_API_KEY values and run
-`npm run test:viewer`. The tests intercept Google requests locally.
-They cover the reader and transition to the editor shell, not editing or saving.
+## Standalone reader
+
+Run `npm ci` and `npm run build:reader` to produce
+`dist/reader/package-reader.js` for Omeka S Playground. This ES module
+exports `readPackage` and `renderPackage` without the Drive app, editor or
+Google APIs. The host supplies the sandboxed iframe, verified media host
+and child, and the static editor root for shared assets. Call the returned
+cleanup function before replacing the package. The app itself imports
+the same TypeScript source directly.
+
+## Browser tests
+
+Install the editor with
+`make download-editor EXELEARNING_EDITOR_REF="$(cat .editor-version)"`
+or supply a compatible static build in `public/editor/`. Run
+`npx playwright install chromium`, build with dummy
+`VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_API_KEY` values and run
+`npm run test:viewer`. Google requests are intercepted locally. Tests cover
+both readers, import cancellation, the save shortcut and a create, save
+and reopen round trip with the installed editor.

@@ -31,7 +31,7 @@ export class EditorFrame {
   private readonly handlers = new Set<MessageHandler>();
   private readonly options: EditorFrameOptions;
   private requestCounter = 0;
-  private ready = false;
+  private imported = false;
 
   constructor(container: HTMLElement, options: EditorFrameOptions = {}) {
     this.options = options;
@@ -49,14 +49,13 @@ export class EditorFrame {
     // before our OPEN_FILE message swaps it for the blank template.
     await resetEditorLocalStorage();
 
-    const ready = this.waitForType('EXELEARNING_READY', 30_000);
     const html = await buildEditorBootHtml({
       parentOrigin: window.location.origin,
       hideUI: this.options.hideUI,
     });
+    const ready = this.waitForType('EXELEARNING_READY', 30_000);
     this.iframe.srcdoc = html;
     await ready;
-    this.ready = true;
     // Defensive: re-apply hideUI in case the editor missed the initial config.
     if (this.options.hideUI) {
       this.post({
@@ -67,16 +66,10 @@ export class EditorFrame {
     }
   }
 
-  /**
-   * Send the .elpx bytes to the editor and resolve when the editor confirms
-   * the import via OPEN_FILE_SUCCESS. The editor's bridge sends this message
-   * AFTER `refreshAfterDirectImport` completes, so the project is fully loaded
-   * by the time this resolves — there is no separate DOCUMENT_LOADED to wait
-   * for at this point (DOCUMENT_LOADED only fires once during the editor's
-   * initial empty-project bootstrap).
-   */
+  // The empty project can announce DOCUMENT_LOADED before our file arrives.
+  // Only the matching OPEN_FILE_SUCCESS confirms this import.
   async openFile(options: OpenFileOptions): Promise<void> {
-    this.ensureReady();
+    this.imported = false;
     const requestId = this.nextRequestId('open');
     const success = this.waitForReply(
       ['OPEN_FILE_SUCCESS'],
@@ -95,11 +88,17 @@ export class EditorFrame {
       },
       [options.bytes],
     );
-    await success;
+    try {
+      await success;
+      this.imported = true;
+    } catch (error) {
+      this.destroy();
+      throw error;
+    }
   }
 
   async requestSave(): Promise<SavedFile> {
-    this.ensureReady();
+    if (!this.imported) throw new Error(t('error.editorNotReady'));
     const requestId = this.nextRequestId('save');
     const replyPromise = this.waitForReply(
       ['SAVE_FILE'],
@@ -124,15 +123,10 @@ export class EditorFrame {
   }
 
   destroy(): void {
+    this.imported = false;
     window.removeEventListener('message', this.handleMessage);
     this.handlers.clear();
     this.iframe.remove();
-  }
-
-  private ensureReady(): void {
-    if (!this.ready) {
-      throw new Error(t('error.editorNotReady'));
-    }
   }
 
   private nextRequestId(prefix: string): string {
@@ -145,10 +139,7 @@ export class EditorFrame {
     if (!target) {
       throw new Error(t('error.editorFrameMissing'));
     }
-    // The iframe is loaded via srcdoc, which gives it a null origin. Using the
-    // parent's origin here would silently drop the message, so '*' is required
-    // and is consistent with the official EmbeddingBridge examples.
-    target.postMessage(message, '*', transfer);
+    target.postMessage(message, window.location.origin, transfer);
   }
 
   private waitForType(type: string, timeoutMs: number): Promise<EditorMessage> {
@@ -216,6 +207,7 @@ export class EditorFrame {
   private readonly handleMessage = (event: MessageEvent<unknown>): void => {
     if (
       event.source !== this.iframe.contentWindow ||
+      event.origin !== window.location.origin ||
       !isEditorMessage(event.data)
     ) {
       return;

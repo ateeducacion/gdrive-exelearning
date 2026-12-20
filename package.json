@@ -17,8 +17,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:viewer": "node tests/viewer.mjs",
-    "verify:player": "node vendor/player/verify.mjs vendor/player --build-hash 377612d79bf16eadbd626b6058e86512a2940bf955520c2316f08942ea8d80c0"
+    "test:viewer": "npm run build:reader && node tests/viewer.mjs",
+    "verify:player": "node vendor/player/verify.mjs vendor/player --build-hash 377612d79bf16eadbd626b6058e86512a2940bf955520c2316f08942ea8d80c0",
+    "build:reader": "node scripts/build-reader.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4"

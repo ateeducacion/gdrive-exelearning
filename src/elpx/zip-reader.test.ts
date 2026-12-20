@@ -77,6 +77,42 @@ describe('readPackage', () => {
     });
   });
 
+  it('limits total expanded bytes across files and skips directories', async () => {
+    const zip = buildZip({
+      'html/': enc.encode(''),
+      'index.html': enc.encode('123'),
+      'html/next.html': enc.encode('456'),
+    });
+    const limits = {
+      ...DEFAULT_LIMITS,
+      maxEntries: 2,
+      maxUncompressedBytes: 6,
+    };
+    expect((await readPackage(zip, limits)).totalUncompressedBytes).toBe(6);
+    await expect(
+      readPackage(zip, { ...limits, maxUncompressedBytes: 5 }),
+    ).rejects.toMatchObject({
+      code: 'PACKAGE_TOO_LARGE',
+    });
+  });
+
+  it('rejects ambiguous normalized names', async () => {
+    const zip = buildZip({
+      'index.html': enc.encode('a'),
+      './index.html': enc.encode('b'),
+    });
+    await expect(readPackage(zip)).rejects.toMatchObject({
+      code: 'UNSAFE_ENTRY',
+    });
+  });
+
+  it('rejects a reserved object key before decoding', async () => {
+    const zip = buildZip({ './__proto__': enc.encode('bad') });
+    await expect(readPackage(zip)).rejects.toMatchObject({
+      code: 'UNSAFE_ENTRY',
+    });
+  });
+
   it('exposes a typed ZipReadError', async () => {
     try {
       await readPackage(enc.encode('nope').buffer as ArrayBuffer);

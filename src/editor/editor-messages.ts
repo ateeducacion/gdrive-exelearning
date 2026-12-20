@@ -9,7 +9,7 @@ import { t } from '../i18n';
  *   1. Editor sends EXELEARNING_READY (infrastructure ready) — capabilities listed
  *   2. Parent sends OPEN_FILE
  *   3. Editor responds with OPEN_FILE_SUCCESS (or OPEN_FILE_ERROR)
- *   4. Editor sends DOCUMENT_LOADED once the project is fully loaded
+ * DOCUMENT_LOADED may also describe the empty initial project.
  *
  * Save flow:
  *   - Parent sends REQUEST_SAVE
@@ -71,10 +71,10 @@ export function isEditorMessage(value: unknown): value is EditorMessage {
 }
 
 export function normalizeBytes(value: unknown): ArrayBuffer {
-  if (value instanceof ArrayBuffer) {
+  if (value instanceof ArrayBuffer && value.byteLength > 0) {
     return value;
   }
-  if (ArrayBuffer.isView(value)) {
+  if (ArrayBuffer.isView(value) && value.byteLength > 0) {
     const bytes = new Uint8Array(
       value.buffer,
       value.byteOffset,

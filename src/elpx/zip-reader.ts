@@ -1,4 +1,3 @@
-import { t } from '../i18n';
 /**
  * Reads an `.elpx` (ZIP) archive in the browser using fflate. The output is
  * keyed by normalized entry path; binary entries stay as `Uint8Array` until the
@@ -9,6 +8,7 @@ import { t } from '../i18n';
  */
 
 import { unzipSync } from 'fflate';
+import type { MessageKey } from '../i18n';
 import { normalizeEntryPath } from './paths';
 
 export interface ZipReadLimits {
@@ -36,12 +36,14 @@ export type ZipReadErrorCode =
   | 'CORRUPT';
 
 export class ZipReadError extends Error {
-  readonly code: ZipReadErrorCode;
-
-  constructor(message: string, code: ZipReadErrorCode) {
-    super(message);
+  constructor(
+    readonly code: ZipReadErrorCode,
+    readonly key: MessageKey,
+    readonly params?: Record<string, string | number>,
+    options?: ErrorOptions,
+  ) {
+    super(code, options);
     this.name = 'ZipReadError';
-    this.code = code;
   }
 }
 
@@ -71,16 +73,13 @@ export async function readPackage(
   limits: ZipReadLimits = DEFAULT_LIMITS,
 ): Promise<ZipReadResult> {
   if (buffer.byteLength > limits.maxCompressedBytes) {
-    throw new ZipReadError(
-      t('error.packageTooLarge', {
-        size: buffer.byteLength,
-        max: limits.maxCompressedBytes,
-      }),
-      'PACKAGE_TOO_LARGE',
-    );
+    throw new ZipReadError('PACKAGE_TOO_LARGE', 'error.packageTooLarge', {
+      size: buffer.byteLength,
+      max: limits.maxCompressedBytes,
+    });
   }
   if (!looksLikeZip(buffer)) {
-    throw new ZipReadError(t('error.notZip'), 'NOT_A_ZIP');
+    throw new ZipReadError('NOT_A_ZIP', 'error.notZip');
   }
 
   const bytes = new Uint8Array(buffer);
@@ -89,52 +88,56 @@ export async function readPackage(
   // spawned from blob: URLs, which would trip stricter CSPs; synchronous
   // decompression is acceptable at the sizes we accept.
   await new Promise(resolve => setTimeout(resolve, 0));
+  function checkSize(size: number) {
+    if (size > limits.maxUncompressedBytes) {
+      throw new ZipReadError(
+        'PACKAGE_TOO_LARGE',
+        'error.decompressedTooLarge',
+        {
+          size,
+          max: limits.maxUncompressedBytes,
+        },
+      );
+    }
+  }
+
   let decoded: Record<string, Uint8Array>;
+  const paths = new Map<string, string>();
+  let declared = 0;
   try {
-    decoded = unzipSync(bytes);
+    decoded = unzipSync(bytes, {
+      filter({ name, originalSize }) {
+        if (name.endsWith('/')) return false;
+        if (paths.size >= limits.maxEntries) {
+          throw new ZipReadError('TOO_MANY_ENTRIES', 'error.tooManyEntries', {
+            max: limits.maxEntries,
+          });
+        }
+        const path = normalizeEntryPath(name);
+        if (!path || path === '__proto__' || paths.has(path)) {
+          throw new ZipReadError('UNSAFE_ENTRY', 'error.unsafeEntry', { name });
+        }
+        paths.set(path, name);
+        // Reject oversized entries before fflate allocates their output buffers.
+        declared += originalSize;
+        checkSize(declared);
+        return true;
+      },
+    });
   } catch (error) {
-    throw new ZipReadError(
-      error instanceof Error
-        ? error.message || t('error.zipDecode')
-        : t('error.zipDecode'),
-      'CORRUPT',
-    );
+    if (error instanceof ZipReadError) throw error;
+    throw new ZipReadError('CORRUPT', 'error.zipDecode', undefined, {
+      cause: error,
+    });
   }
 
   const entries = new Map<string, Uint8Array>();
   let totalUncompressed = 0;
-  let count = 0;
-  for (const [rawName, data] of Object.entries(decoded)) {
-    // fflate exposes folder entries as zero-length values with a trailing
-    // slash; skip them — only file entries are useful to the SW.
-    if (rawName.endsWith('/')) {
-      continue;
-    }
-    count += 1;
-    if (count > limits.maxEntries) {
-      throw new ZipReadError(
-        t('error.tooManyEntries', { max: limits.maxEntries }),
-        'TOO_MANY_ENTRIES',
-      );
-    }
-    const normalized = normalizeEntryPath(rawName);
-    if (normalized === null) {
-      throw new ZipReadError(
-        t('error.unsafeEntry', { name: rawName }),
-        'UNSAFE_ENTRY',
-      );
-    }
+  for (const [path, name] of paths) {
+    const data = decoded[name];
     totalUncompressed += data.byteLength;
-    if (totalUncompressed > limits.maxUncompressedBytes) {
-      throw new ZipReadError(
-        t('error.decompressedTooLarge', {
-          size: totalUncompressed,
-          max: limits.maxUncompressedBytes,
-        }),
-        'PACKAGE_TOO_LARGE',
-      );
-    }
-    entries.set(normalized, data);
+    checkSize(totalUncompressed);
+    entries.set(path, data);
   }
 
   return { entries, totalUncompressedBytes: totalUncompressed };

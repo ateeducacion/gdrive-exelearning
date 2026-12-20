@@ -9,7 +9,7 @@ export function cancelPreviewDocument(frame) {
     pending.get(frame)?.();
 }
 
-export function loadPreviewDocument(frame, html, assets, { page, images, url } = {}) {
+export function loadPreviewDocument(frame, html, assets, { page, images, url, teacher } = {}) {
     cancelPreviewDocument(frame);
     const sandbox = frame.getAttribute('sandbox');
     if (!assets || !sandbox || sandbox.split(/\s+/).some(token => !PREVIEW_SANDBOX.split(' ').includes(token))) {
@@ -61,8 +61,9 @@ export function loadPreviewDocument(frame, html, assets, { page, images, url } =
     };
     pending.set(frame, cancel);
     owner.addEventListener('message', respond);
-    // Only forward reader state. The nested loader owns frame/page and Drive uses reader mode.
+    // Only the trusted host can opt into teacher mode. Drive always uses reader mode.
     const params = new URLSearchParams();
+    if (teacher) params.set('exe-teacher', '1');
     for (const key of ['q', 'nav', 'exe-presentation']) {
         if (url?.searchParams.has(key)) params.set(key, url.searchParams.get(key));
     }

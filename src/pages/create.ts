@@ -58,12 +58,9 @@ export async function renderCreate(root: HTMLElement): Promise<void> {
     openButton.disabled = true;
     try {
       await createInDrive('none');
-    } catch {
-      // The interactive (consent) flow may have already succeeded — and
-      // hidden the button — while the silent attempt was still in flight.
-      // In that case we must not stomp the success message with the
-      // "Click 'Authorize and create' to continue." prompt.
+    } catch (error) {
       if (openButton.hidden) {
+        status.set(formatError(error), 'error');
         return;
       }
       openButton.disabled = false;
@@ -124,7 +121,7 @@ export async function renderCreate(root: HTMLElement): Promise<void> {
         status.set(t('status.unsaved'), 'warning');
       }
       if (message.type === 'REQUEST_SAVE') {
-        void save();
+        saveButton.click();
       }
     });
 
