@@ -179,7 +179,14 @@ try {
       await editor.filter({ hasText: 'Importing' }).waitFor();
       await editor.evaluate(() => reply('OPEN_FILE_SUCCESS', openId));
       await page.locator('#status[data-kind="warning"]').waitFor();
-      await editor.press('Control+s');
+      // Older editors bind a local download even when Save is hidden.
+      await editor.evaluate(() => {
+        addEventListener('keydown', e => {
+          if (e.key === 's') window.localSave = true;
+        }, true);
+      });
+      await editor.press('ControlOrMeta+s');
+      assert.equal(await editor.evaluate(() => window.localSave), undefined);
       assert(await save.isDisabled());
       assert.equal(await editor.evaluate(() => requests.length), 0);
       assert.deepEqual(writes, []);
@@ -257,8 +264,13 @@ try {
       page.setDefaultTimeout(45000);
       await page.goto(server.resolvedUrls.local[0] + 'create/?hl=en');
       await page.locator('#save-drive:enabled').waitFor();
-      await save.click();
+      const downloads = [];
+      page.on('download', file => downloads.push(file.suggestedFilename()));
+      const stored = page.waitForResponse(/uploadType=media/);
+      await page.frameLocator('.editor-frame').locator('#head-bottom-preview').press('ControlOrMeta+s');
+      await stored;
       await page.locator('#status[data-kind="success"]').waitFor();
+      assert.deepEqual(downloads, []);
       assert.equal(uploads.length, 1);
       body = uploads[0];
       await page.goto(

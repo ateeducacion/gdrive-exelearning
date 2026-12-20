@@ -139,6 +139,8 @@ export async function buildEditorBootHtml(
   window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
+      // Older editors also trigger a download from the hidden Save button.
+      event.stopImmediatePropagation();
       window.parent.postMessage({ type: 'REQUEST_SAVE' }, window.__EXE_EMBEDDING_CONFIG__.parentOrigin);
     }
   }, true);
