@@ -124,6 +124,7 @@ const eu: Messages = {
   'share.workspaceHint':
     'Baliteke zure Google Workspaceko administratzaileak “Esteka duen edonor” mugatzea. Hala ere, fitxategia zure domeinuko pertsonekin parteka dezakezu Google Drivetik; Ireki honekin → eXeLearning bidez irekitzen dute.',
 
+  'viewer.retry': 'Ezin izan da aurrebista kargatu. Saiatu berriro.',
   'viewer.errorTitle': 'Ezin izan da fitxategi hau ireki',
   'viewer.legacyClickEdit': 'Sakatu Editatu editorean irekitzeko.',
   'viewer.legacyUnsupported':

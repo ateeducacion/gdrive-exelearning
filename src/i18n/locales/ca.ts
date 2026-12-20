@@ -123,6 +123,8 @@ const ca: Messages = {
   'share.workspaceHint':
     'Pot ser que l’administrador del teu Google Workspace restringeixi “Qualsevol persona amb l’enllaç”. Tot i així pots compartir el fitxer amb persones del teu domini des de Google Drive; l’obren amb Obre amb → eXeLearning.',
 
+  'viewer.retry':
+    'No s’ha pogut carregar la previsualització. Torna-ho a provar.',
   'viewer.errorTitle': 'No s’ha pogut obrir aquest fitxer',
   'viewer.legacyClickEdit': 'Prem Edita per obrir-lo a l’editor.',
   'viewer.legacyUnsupported':

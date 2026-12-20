@@ -123,6 +123,7 @@ const eo: Messages = {
   'share.workspaceHint':
     'Eble via administranto de Google Workspace limigas “Ĉiu, kiu havas la ligilon”. Vi tamen povas kunhavigi la dosieron kun personoj de via domajno el Google Drive; ili malfermas ĝin per Malfermi per → eXeLearning.',
 
+  'viewer.retry': 'Ne eblis ŝargi la antaŭrigardon. Reprovu.',
   'viewer.errorTitle': 'Ne eblis malfermi ĉi tiun dosieron',
   'viewer.legacyClickEdit': 'Alklaku Redakti por malfermi ĝin en la redaktilo.',
   'viewer.legacyUnsupported':

@@ -124,6 +124,7 @@ const it: Messages = {
   'share.workspaceHint':
     'L’amministratore del tuo Google Workspace potrebbe limitare “Chiunque abbia il link”. Puoi comunque condividere il file con le persone del tuo dominio da Google Drive; lo aprono con Apri con → eXeLearning.',
 
+  'viewer.retry': 'Impossibile caricare l’anteprima. Riprova.',
   'viewer.errorTitle': 'Impossibile aprire questo file',
   'viewer.legacyClickEdit': 'Fai clic su Modifica per aprirlo nell’editor.',
   'viewer.legacyUnsupported':

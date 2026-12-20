@@ -9,7 +9,8 @@ export function cancelPreviewDocument(frame) {
     pending.get(frame)?.();
 }
 
-export function loadPreviewDocument(frame, html, assets, { page, images, url, teacher } = {}) {
+export function loadPreviewDocument(frame, html, assets, options = {}) {
+    const { page, images, url, teacher, retryLabel } = options;
     cancelPreviewDocument(frame);
     const sandbox = frame.getAttribute('sandbox');
     if (!assets || !sandbox || sandbox.split(/\s+/).some(token => !PREVIEW_SANDBOX.split(' ').includes(token))) {
@@ -22,7 +23,26 @@ export function loadPreviewDocument(frame, html, assets, { page, images, url, te
     frame.removeAttribute('srcdoc');
     const owner = frame.ownerDocument.defaultView;
     const token = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    // Bound only the bootstrap. Embedded sites can request pages for the life of the document.
+    const timer = owner.setTimeout(() => {
+        cancel();
+        frame.src = 'about:blank';
+        const retry = frame.ownerDocument.createElement('button');
+        retry.type = 'button';
+        retry.textContent = retryLabel || 'Preview failed to load. Try again.';
+        retry.onclick = () => loadPreviewDocument(frame, html, assets, options);
+        const display = frame.style.display;
+        frame.style.display = 'none';
+        frame.before(retry);
+        pending.set(frame, () => {
+            pending.delete(frame);
+            retry.onclick = null;
+            retry.remove();
+            frame.style.display = display;
+        });
+    }, 15000);
     const cancel = () => {
+        owner.clearTimeout(timer);
         owner.removeEventListener('message', respond);
         pending.delete(frame);
     };
@@ -61,9 +81,9 @@ export function loadPreviewDocument(frame, html, assets, { page, images, url, te
     };
     pending.set(frame, cancel);
     owner.addEventListener('message', respond);
-    // Only the trusted host can opt into teacher mode. Drive always uses reader mode.
+    // Only the host can select teacher mode. A course link can only forward reader state.
     const params = new URLSearchParams();
-    if (teacher) params.set('exe-teacher', '1');
+    if (teacher === true) params.set('exe-teacher', '1');
     for (const key of ['q', 'nav', 'exe-presentation']) {
         if (url?.searchParams.has(key)) params.set(key, url.searchParams.get(key));
     }

@@ -55,8 +55,10 @@ jobs:
       - name: Test the isolated Drive viewer
         run: |
           npm run verify:player
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
           npm run test:viewer
+          node tests/viewer.mjs firefox
+          node tests/viewer.mjs webkit
 
       - name: Verify production bundle
         run: |
@@ -65,3 +67,17 @@ jobs:
           test -f dist/open/index.html
           test -f dist/create/index.html
           test -n "$(find dist/editor -type f -print -quit)"
+
+      - name: Check out the shared preview modules
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning
+          ref: fc6a1c0ea656fe4c010a1d3be32f495590c6c1a0
+          path: .cache/preview-source
+          persist-credentials: false
+          sparse-checkout: |
+            public/app/workarea/interface/elements/preview
+            public/app/workarea/utils
+
+      - name: Compare the shared preview modules
+        run: make verify-preview EDITOR_SOURCE_DIR=.cache/preview-source

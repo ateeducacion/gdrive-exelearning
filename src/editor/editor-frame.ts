@@ -22,6 +22,8 @@ export interface OpenFileOptions {
 export interface SavedFile {
   bytes: ArrayBuffer;
   filename?: string;
+  /** Call after Drive accepts this revision. False means a newer edit is still pending. */
+  confirm: () => Promise<boolean>;
 }
 
 export type EditorFrameOptions = Pick<BuildEditorBootHtmlOptions, 'hideUI'>;
@@ -32,6 +34,8 @@ export class EditorFrame {
   private readonly options: EditorFrameOptions;
   private requestCounter = 0;
   private imported = false;
+  private confirmsSave = false;
+  private changes = 0;
 
   constructor(container: HTMLElement, options: EditorFrameOptions = {}) {
     this.options = options;
@@ -55,7 +59,9 @@ export class EditorFrame {
     });
     const ready = this.waitForType('EXELEARNING_READY', 30_000);
     this.iframe.srcdoc = html;
-    await ready;
+    const { capabilities } = await ready;
+    this.confirmsSave =
+      Array.isArray(capabilities) && capabilities.includes('CONFIRM_SAVE');
     // Defensive: re-apply hideUI in case the editor missed the initial config.
     if (this.options.hideUI) {
       this.post({
@@ -106,10 +112,29 @@ export class EditorFrame {
       requestId,
       60_000,
     );
-    this.post({ type: 'REQUEST_SAVE', requestId });
+    const changes = this.changes;
+    this.post({
+      type: 'REQUEST_SAVE',
+      requestId,
+      data: { confirmSave: this.confirmsSave },
+    });
     const message = (await replyPromise) as unknown as SaveFileResponse;
     return {
       bytes: normalizeBytes(message.bytes),
+      confirm: async () => {
+        if (this.confirmsSave) {
+          const state = this.waitForReply(
+            ['STATE'],
+            ['CONFIRM_SAVE_ERROR'],
+            requestId,
+            15_000,
+          );
+          this.post({ type: 'CONFIRM_SAVE', requestId });
+          if ((await state).isDirty !== false) return false;
+        }
+        // Older editors signal a new edit after delivering the bytes.
+        return changes === this.changes;
+      },
       filename:
         typeof message.filename === 'string' ? message.filename : undefined,
     };
@@ -211,6 +236,12 @@ export class EditorFrame {
       !isEditorMessage(event.data)
     ) {
       return;
+    }
+    if (
+      event.data.type === 'EXELEARNING_EVENT' &&
+      event.data.event === 'PROJECT_DIRTY'
+    ) {
+      this.changes++;
     }
     for (const handler of this.handlers) {
       handler(event.data);

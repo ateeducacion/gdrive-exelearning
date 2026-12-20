@@ -1,16 +1,16 @@
 import {
   cancelPreviewDocument,
   loadPreviewDocument,
-} from '../../vendor/preview/previewDocument.js';
-import { addExternalMediaChild } from '../../vendor/preview/previewExternalMedia.js';
+} from '../../vendor/workarea/interface/elements/preview/previewDocument.js';
 import {
+  addExternalMediaChild,
   collectImages,
   decodeEntry,
   inlineResources,
   isHtmlEntry,
   packageEntry,
   replacePdfEmbedsWithLinks,
-} from '../../vendor/preview/previewResources.js';
+} from '../../vendor/workarea/interface/elements/preview/previewResources.js';
 import links from './links.js?raw';
 
 export { readPackage } from './zip-reader';
@@ -60,7 +60,8 @@ export function renderPackage(
     child,
     root,
     teacher = false,
-  }: { child: string; root: string; teacher?: boolean },
+    retryLabel,
+  }: { child: string; root: string; teacher?: boolean; retryLabel?: string },
 ): () => void {
   const player = window.exeExternalMediaHost;
   const files: Record<string, Uint8Array | string> = addExternalMediaChild(
@@ -86,6 +87,7 @@ export function renderPackage(
       page,
       images: inventory.images,
       teacher,
+      retryLabel,
       url,
     });
   }

@@ -1,7 +1,8 @@
 import '../../vendor/player/exe-external-media-host.min.js';
 import child from '../../vendor/player/exe-external-media-child.min.js?raw';
-import { PREVIEW_SANDBOX } from '../../vendor/preview/previewDocument.js';
+import { PREVIEW_SANDBOX } from '../../vendor/workarea/interface/elements/preview/previewDocument.js';
 import { EDITOR_PATH } from '../config';
+import { t } from '../i18n';
 import { type PackageInput, renderPackage } from './render-package';
 
 export interface MountedPackage {
@@ -30,7 +31,11 @@ export function mountPackage(
     frame.remove();
   }
   try {
-    dispose = renderPackage(frame, input, { child, root });
+    dispose = renderPackage(frame, input, {
+      child,
+      root,
+      retryLabel: t('viewer.retry'),
+    });
     return { teardown };
   } catch (error) {
     teardown();

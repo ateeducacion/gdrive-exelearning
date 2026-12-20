@@ -125,6 +125,7 @@ const fr: Messages = {
   'share.workspaceHint':
     'Votre administrateur Google Workspace restreint peut-être « Tous les utilisateurs disposant du lien ». Vous pouvez tout de même partager le fichier avec les personnes de votre domaine depuis Google Drive ; elles l’ouvrent avec Ouvrir avec → eXeLearning.',
 
+  'viewer.retry': 'Impossible de charger l’aperçu. Réessayer.',
   'viewer.errorTitle': 'Impossible d’ouvrir ce fichier',
   'viewer.legacyClickEdit':
     'Cliquez sur Modifier pour l’ouvrir dans l’éditeur.',

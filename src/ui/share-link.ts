@@ -34,12 +34,12 @@ export function enableShareButton(
   }
   const dialog = new ShareDialog();
   button.disabled = false;
-  button.addEventListener('click', () => {
+  button.onclick = () => {
     button.disabled = true;
     void share().finally(() => {
       button.disabled = false;
     });
-  });
+  };
 
   async function share(): Promise<void> {
     if (!(await dialog.confirm(ctx.filename))) {

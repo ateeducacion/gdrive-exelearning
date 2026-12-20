@@ -17,109 +17,19 @@ export type DriveCreateState = {
 
 export type DriveState = DriveOpenState | DriveCreateState;
 
-export type LocalDriveSnapshot = {
-  fileId: string;
-  modifiedTime?: string;
-  md5Checksum?: string;
-  version?: string;
-};
-
-export type OpenedDriveFileSnapshot = {
-  id: string;
-  name: string;
-  modifiedTime?: string;
-  version?: string;
-  resourceKey?: string;
-  canEdit?: boolean;
-};
-
-export type RemoteModificationComparison =
-  | {
-      status: 'same';
-      remote: DriveFileMetadata;
-    }
-  | {
-      status: 'remote-newer';
-      remote: DriveFileMetadata;
-      reason: 'modifiedTime' | 'md5Checksum' | 'version';
-    }
-  | {
-      status: 'local-newer';
-      remote: DriveFileMetadata;
-      reason: 'modifiedTime';
-    }
-  | {
-      status: 'unknown';
-      remote: DriveFileMetadata;
-      reason: 'missing-local-snapshot' | 'missing-comparable-fields';
-    };
-
-export function compareRemoteModification(
-  local: LocalDriveSnapshot | null,
-  remote: DriveFileMetadata,
-): RemoteModificationComparison {
-  if (!local) {
-    return { status: 'unknown', remote, reason: 'missing-local-snapshot' };
-  }
-
-  if (
-    local.md5Checksum &&
-    remote.md5Checksum &&
-    local.md5Checksum !== remote.md5Checksum
-  ) {
-    return { status: 'remote-newer', remote, reason: 'md5Checksum' };
-  }
-
-  if (local.version && remote.version && local.version !== remote.version) {
-    return { status: 'remote-newer', remote, reason: 'version' };
-  }
-
-  if (local.modifiedTime && remote.modifiedTime) {
-    const localModified = Date.parse(local.modifiedTime);
-    const remoteModified = Date.parse(remote.modifiedTime);
-
-    if (Number.isNaN(localModified) || Number.isNaN(remoteModified)) {
-      return { status: 'unknown', remote, reason: 'missing-comparable-fields' };
-    }
-
-    if (remoteModified > localModified) {
-      return { status: 'remote-newer', remote, reason: 'modifiedTime' };
-    }
-
-    if (localModified > remoteModified) {
-      return { status: 'local-newer', remote, reason: 'modifiedTime' };
-    }
-
-    return { status: 'same', remote };
-  }
-
-  if (
-    (local.md5Checksum &&
-      remote.md5Checksum &&
-      local.md5Checksum === remote.md5Checksum) ||
-    (local.version && remote.version && local.version === remote.version)
-  ) {
-    return { status: 'same', remote };
-  }
-
-  return { status: 'unknown', remote, reason: 'missing-comparable-fields' };
-}
-
-export function createLocalDriveSnapshot(
-  metadata: DriveFileMetadata,
-): LocalDriveSnapshot {
-  return {
-    fileId: metadata.id,
-    modifiedTime: metadata.modifiedTime,
-    md5Checksum: metadata.md5Checksum,
-    version: metadata.version,
-  };
-}
+type Revision = Pick<
+  DriveFileMetadata,
+  'headRevisionId' | 'modifiedTime' | 'version'
+>;
 
 export function hasRemoteRevisionChanged(
-  local: Pick<OpenedDriveFileSnapshot, 'modifiedTime' | 'version'>,
-  remote: Pick<DriveFileMetadata, 'modifiedTime' | 'version'>,
+  local: Revision,
+  remote: Revision,
 ): boolean {
+  // A thumbnail update can bump the file version without changing the ELPX.
+  if (local.headRevisionId && remote.headRevisionId) {
+    return local.headRevisionId !== remote.headRevisionId;
+  }
   if (local.version && remote.version) {
     return local.version !== remote.version;
   }

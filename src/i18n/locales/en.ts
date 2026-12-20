@@ -123,6 +123,7 @@ const en = {
   'share.workspaceHint':
     'Your Google Workspace administrator may restrict “Anyone with the link”. You can still share the file with people in your domain from Google Drive; they open it with Open with → eXeLearning.',
 
+  'viewer.retry': 'Preview failed to load. Try again.',
   'viewer.errorTitle': 'Could not open this file',
   'viewer.legacyClickEdit': 'Click Edit to open it in the editor.',
   'viewer.legacyUnsupported':

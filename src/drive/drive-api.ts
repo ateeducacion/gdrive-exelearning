@@ -34,6 +34,7 @@ export type DriveFileMetadata = {
   size?: string;
   md5Checksum?: string;
   version?: string;
+  headRevisionId?: string;
   parents?: string[];
   resourceKey?: string;
   webViewLink?: string;
@@ -108,7 +109,7 @@ export async function getFileMetadata(
   const normalized = normalizeFileRequest(fileIdOrOptions, options);
   const fields =
     options?.fields ??
-    'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
+    'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
@@ -187,6 +188,8 @@ export async function updateFileContent(
     `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
       uploadType: 'media',
+      fields:
+        'id,name,mimeType,modifiedTime,version,headRevisionId,resourceKey,capabilities(canEdit,canShare)',
       supportsAllDrives: 'true',
     },
   );
@@ -220,7 +223,7 @@ export async function createFile(
     uploadType: 'multipart',
     fields:
       normalized.fields ??
-      'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
+      'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
     supportsAllDrives: 'true',
   });
   const metadata = {

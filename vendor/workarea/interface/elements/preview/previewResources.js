@@ -1,12 +1,5 @@
 /** Resolve exported entries and prepare local resources for one opaque document. */
-export function escapeHtml(value) {
-    return String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
+import { escapeHtml } from '../../../utils/escapeHtml.js';
 
 const PREVIEW_MIME_TYPES = {
     png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml',
@@ -27,6 +20,37 @@ export function isHtmlEntry(path) {
 export function decodeEntry(content) {
     if (content == null) return null;
     return typeof content === 'string' ? content : new TextDecoder().decode(content);
+}
+
+export const CHILD_FILE = 'exe-external-media-child.min.js';
+export const EXTERNAL_MEDIA_CHILD_PATH = 'libs/' + CHILD_FILE;
+
+/**
+ * Add the child to a snapshot file map (path → bytes/string): the file itself, and one
+ * script tag for it in every document, relative to that entry's depth. Every HTML entry
+ * also goes through `deferFrames`, the host bundle's `deferProviderFrames`. Entries that
+ * are not HTML are returned by reference.
+ */
+export function addExternalMediaChild(files, childSource, deferFrames = html => html) {
+    const output = { [EXTERNAL_MEDIA_CHILD_PATH]: childSource };
+    for (const [path, content] of Object.entries(files)) {
+        if (path === EXTERNAL_MEDIA_CHILD_PATH) continue;
+        if (!isHtmlEntry(path)) {
+            output[path] = content;
+            continue;
+        }
+        const prefix = '../'.repeat(path.split('/').length - 1);
+        const tag = `<script src="${prefix}${EXTERNAL_MEDIA_CHILD_PATH}"></script>`;
+        const html = deferFrames(decodeEntry(content));
+        // First in <head>, before any script of the page; a document without one gets it
+        // at the end, where it still runs before DOMContentLoaded and cannot disturb a doctype.
+        // Templates are inserted into a document that already has the player.
+        const fragment = /^idevices\/[\w-]+\/[\w.-]+\.html$/i.test(path) && !/<(?:!doctype\s+html|html|head|body)\b/i.test(html);
+        output[path] = fragment || html.includes(tag)
+            ? html
+            : html.replace(/<head(?:\s[^>]*)?>|$/i, match => (match ? match + tag : tag));
+    }
+    return output;
 }
 
 /** Resolve within the exported package. Never substitute a different file with the same basename. */

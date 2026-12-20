@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { strToU8, zipSync } from 'fflate';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { preview } from 'vite';
 import { readPackage, renderPackage } from '../dist/reader/package-reader.js';
 
@@ -33,6 +33,7 @@ assert.equal(new TextDecoder().decode(entries.get('files/example.txt')), 'exampl
 // keyboard bridge in the editor shell, including its initial blank document.
 const editorHtml = `<!doctype html><body tabindex="0"><script>
   window.requests = [];
+  window.confirmed = [];
   window.reply = (type, requestId, fields) =>
     parent.postMessage({ type, requestId, ...fields }, window.origin);
   addEventListener('message', ({ data }) => {
@@ -42,15 +43,21 @@ const editorHtml = `<!doctype html><body tabindex="0"><script>
       document.body.textContent = 'Importing';
     } else if (data.type === 'REQUEST_SAVE') {
       requests.push(data.requestId);
-      document.body.textContent = 'Exporting';
+      window.confirmSave = data.data?.confirmSave;
+      document.body.textContent = 'Exporting ' + requests.length;
+    } else if (data.type === 'CONFIRM_SAVE') {
+      confirmed.push(data.requestId);
+      reply('STATE', 'old', { isDirty: false });
+      reply('STATE', data.requestId, { isDirty: window.newer === true });
     }
   });
-  reply('EXELEARNING_READY');
+  reply('EXELEARNING_READY', undefined, { capabilities: ['CONFIRM_SAVE'] });
   reply('DOCUMENT_LOADED', undefined, { projectImported: false });
 </script></body>`;
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH,
+const engine = process.argv[2] ?? 'chromium';
+const browser = await ({ chromium, firefox, webkit })[engine].launch({
+  executablePath: engine === 'chromium' ? process.env.CHROMIUM_PATH : undefined,
 });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 try {
@@ -61,6 +68,10 @@ try {
     const errors = [];
     const auth = [];
     const uploads = [];
+    const writes = [];
+    let canEdit = true;
+    let version = '1';
+    let fail = false;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(/^https:/, async request => {
       const url = new URL(request.request().url());
@@ -76,18 +87,25 @@ try {
       auth.push(request.request().headers().authorization);
       if (url.searchParams.has('q'))
         return request.fulfill({ json: { files: [] } });
-      if (url.searchParams.get('uploadType') === 'media') {
+      const upload = url.searchParams.get('uploadType');
+      if (request.request().method() !== 'GET') writes.push(url.pathname);
+      if (upload === 'media' && fail)
+        return request.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } });
+      if (upload === 'media') {
         uploads.push(request.request().postDataBuffer());
       }
       if (url.searchParams.get('alt') === 'media')
         return request.fulfill({ body });
+      const copy = url.pathname.endsWith('/copy123456789') ||
+        (upload === 'multipart' && version === '2');
       return request.fulfill({
         json: {
-          id: 'file123456789',
-          name: 'Lesson.elpx',
-          hasThumbnail: true,
-          mimeType: 'application/vnd.exelearning.elpx',
-          capabilities: { canEdit: true, canDownload: true },
+          id: copy ? 'copy123456789' : 'file123456789',
+          name: copy ? 'Lesson copy.elpx' : 'Lesson.elpx',
+          version,
+          hasThumbnail: false,
+          mimeType: 'application/zip',
+          capabilities: { canEdit, canDownload: true },
         },
       });
     });
@@ -123,6 +141,7 @@ try {
     );
     await frame.getByText('Home').click();
     await frame.getByText('Next').waitFor();
+    assert.deepEqual(writes, []);
     if (route === 'view') {
       body = await readFile('public/templates/blank.elpx');
       await page.reload();
@@ -153,6 +172,19 @@ try {
       assert.equal(await page.locator('.editor-frame').count(), 0);
       assert.equal(await page.locator('.saving-modal--visible').count(), 0);
 
+      assert.deepEqual(writes, []);
+      const editUrl = page.url();
+      canEdit = false;
+      await page.goto(editUrl);
+      await editor.filter({ hasText: 'Importing' }).waitFor();
+      await editor.evaluate(() => reply('OPEN_FILE_SUCCESS', openId));
+      await page.locator('#status[data-kind="warning"]').waitFor();
+      await editor.press('Control+s');
+      assert(await save.isDisabled());
+      assert.equal(await editor.evaluate(() => requests.length), 0);
+      assert.deepEqual(writes, []);
+      canEdit = true;
+
       await page.goto(server.resolvedUrls.local[0] + 'create/?hl=en');
       await editor.filter({ hasText: 'Importing' }).waitFor();
       await editor.press('Meta+s');
@@ -171,6 +203,55 @@ try {
       assert.equal(await editor.evaluate(() => requests.length), 1);
       assert.deepEqual(uploads, [Buffer.from([1, 2, 3])]);
 
+      assert(await editor.evaluate(() => confirmSave && confirmed[0] === requests[0]));
+
+      // Reject empty exports, failed writes and cancelled copies without acknowledging them.
+      const submit = async (count, size = 3) => {
+        await save.click();
+        await editor.filter({ hasText: 'Exporting ' + count }).waitFor();
+        await editor.evaluate((_, size) => {
+          reply('SAVE_FILE', 'old', { bytes: new ArrayBuffer(1) });
+          reply('SAVE_FILE', requests.at(-1), { bytes: new ArrayBuffer(size) });
+        }, size);
+      };
+      const warns = () => page.evaluate(() =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+      await editor.evaluate(() => reply('EXELEARNING_EVENT', null, { event: 'PROJECT_DIRTY' }));
+      await page.locator('#status[data-kind="warning"]').waitFor();
+      await submit(2, 0);
+      await page.locator('.saving-modal__close').click();
+      fail = true;
+      await submit(3);
+      await page.locator('.saving-modal__close').click();
+      fail = false;
+      version = '2';
+      await submit(4); // Playwright dismisses both dialogs.
+      await page.locator('#save-drive:enabled').waitFor();
+      assert.equal(uploads.length, 1);
+      assert.equal(await editor.evaluate(() => confirmed.length), 1);
+      assert(await warns());
+
+      const copyStart = writes.length;
+      await editor.evaluate(() => { window.newer = true; });
+      page.once('dialog', async dialog => {
+        page.once('dialog', second => second.accept());
+        await dialog.dismiss();
+      });
+      await submit(5);
+      await page.locator('#save-drive:enabled').waitFor();
+      assert.equal(await editor.evaluate(() => confirmed[1] === requests[4]), true);
+      assert(await warns());
+      assert.equal(new URL(page.url()).searchParams.get('fileId'), 'copy123456789');
+      assert.equal(await page.locator('#editor-filename').textContent(), 'Lesson copy.elpx');
+      await editor.evaluate(() => { window.newer = false; });
+      await submit(6);
+      await page.locator('#status[data-kind="success"]').waitFor();
+      assert.equal(await warns(), false);
+      assert.equal(uploads.length, 2);
+      assert(writes.slice(copyStart).some(path => path.endsWith('/copy123456789')));
+      assert(!writes.slice(copyStart).some(path => path.endsWith('/file123456789')));
+      version = '1';
+      uploads.length = 0;
       // Exercise the installed editor's native save path with the shipped template.
       await page.unroute('**/editor/index.html');
       page.setDefaultTimeout(45000);
@@ -178,8 +259,8 @@ try {
       await page.locator('#save-drive:enabled').waitFor();
       await save.click();
       await page.locator('#status[data-kind="success"]').waitFor();
-      assert.equal(uploads.length, 2);
-      body = uploads[1];
+      assert.equal(uploads.length, 1);
+      body = uploads[0];
       await page.goto(
         server.resolvedUrls.local[0] + 'open/?fileId=file123456789&hl=en',
       );

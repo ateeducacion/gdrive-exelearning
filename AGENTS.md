@@ -167,7 +167,8 @@ These are natural-language guidelines for agents to follow when developing the `
   ```text
   PATCH /upload/drive/v3/files/{fileId}?uploadType=media
   ```
-- Before saving, fetch metadata again and compare `version` or `modifiedTime` with the open snapshot.
+- Before saving, compare `headRevisionId` with the open snapshot. Fall back to
+  `version` or `modifiedTime` if either response lacks a binary revision.
 - If the remote file changed, show overwrite, save as copy, and cancel choices.
 - If `capabilities.canDownload` is false, stop with a clear error.
 - If `capabilities.canEdit` is false, open read-only and disable saving.
@@ -234,7 +235,9 @@ These are natural-language guidelines for agents to follow when developing the `
 - The trusted editor inherits the app origin via unsandboxed `srcdoc`.
   Post to the exact origin and verify both source and origin on replies.
   Only the separate course reader uses an opaque frame.
-- Use the installed editor's native save protocol. Do not replace its bridge.
+- Use the installed editor's native save protocol. If it advertises
+  `CONFIRM_SAVE`, request confirmation and acknowledge that request ID only
+  once Drive accepts the upload. A later edit must keep the warning visible.
   The pinned v4.0.6 template still needs the absolute MathJax base in `srcdoc`.
 
 ### Reference

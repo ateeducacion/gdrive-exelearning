@@ -1,16 +1,12 @@
 import { requestAccessToken } from '../auth/google-token-client';
+import { APP_BASE_URL } from '../config';
 import { createFile, type DriveFileMetadata } from '../drive/drive-api';
 import { fetchEditableDriveFile } from '../drive/drive-download';
-import type { OpenedDriveFileSnapshot } from '../drive/drive-state';
 import { publishElpxThumbnail } from '../drive/drive-thumbnail';
 import { saveDriveFile } from '../drive/drive-upload';
 import { EditorFrame } from '../editor/editor-frame';
 import { t } from '../i18n';
-import {
-  confirmOverwriteRemoteChange,
-  SavingModal,
-  showError,
-} from '../ui/dialogs';
+import { confirmOverwriteRemoteChange, SavingModal } from '../ui/dialogs';
 import {
   closeEditor,
   renderEditorPage,
@@ -40,7 +36,6 @@ export async function renderEditorMode(
 ): Promise<void> {
   renderEditorPage(root, t('status.connecting'));
   const status = new StatusView(requiredElement(root, '#status'));
-  const saveButton = requiredElement(root, '#save-drive') as HTMLButtonElement;
   const openButton = requiredElement(
     root,
     '#authorize-open',
@@ -50,7 +45,6 @@ export async function renderEditorMode(
     '#back-to-drive',
   ) as HTMLButtonElement;
   const { fileId, resourceKey } = ctx;
-  const savingModal = new SavingModal();
 
   closeButton.addEventListener('click', () => closeEditor());
 
@@ -107,168 +101,145 @@ export async function renderEditorMode(
       bytes = fetched.bytes;
     }
 
-    const isLegacyElp = isLegacyElpFilename(metadata.name);
-    // Legacy .elp files cannot be overwritten — saving always produces a new
-    // .elpx companion in the same folder. We therefore consider the editor
-    // "writable" regardless of capabilities.canEdit, since we are not
-    // touching the original. The user keeps the .elp; we add an .elpx.
-    const canEdit = isLegacyElp
-      ? true
-      : metadata.capabilities?.canEdit !== false;
-    const targetName = isLegacyElp
-      ? convertElpToElpxName(metadata.name)
-      : metadata.name;
-    const parents = Array.isArray(metadata.parents) ? metadata.parents : [];
-
-    let snapshot: OpenedDriveFileSnapshot | null = isLegacyElp
-      ? null
-      : {
-          id: metadata.id,
-          name: metadata.name,
-          modifiedTime: metadata.modifiedTime,
-          version: metadata.version,
-          resourceKey,
-          canEdit,
-        };
-
-    setEditorTitle(root, targetName);
-
-    status.set(t('status.loadingEditor'));
-    const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
-      hideUI: { fileMenu: true, saveButton: true, userMenu: true },
-    });
-    let dirty = false;
-    editor.onMessage(message => {
-      if (
-        message.type === 'EXELEARNING_EVENT' &&
-        (message as { event?: string }).event === 'PROJECT_DIRTY'
-      ) {
-        dirty = true;
-        status.set(t('status.unsaved'), 'warning');
-      }
-      if (message.type === 'REQUEST_SAVE') {
-        saveButton.click();
-      }
-    });
-
-    await editor.load();
-    status.set(t('status.opening'));
-    await editor.openFile({ bytes, filename: metadata.name });
-    if (isLegacyElp) {
-      status.set(t('status.openedLegacy'), 'warning');
-    } else {
-      status.set(
-        canEdit ? t('status.opened') : t('status.openedReadOnly'),
-        canEdit ? 'success' : 'warning',
-      );
-    }
-    saveButton.disabled = !canEdit;
-    saveButton.addEventListener('click', () => void save());
-    if (!isLegacyElp && metadata.capabilities?.canShare !== false) {
-      enableShareButton(
-        requiredElement(root, '#share-link') as HTMLButtonElement,
-        {
-          token,
-          fileId: metadata.id,
-          filename: metadata.name,
-          resourceKey,
-          status,
-        },
-      );
-    }
-
-    async function save(): Promise<void> {
-      if (!canEdit) {
-        showError(t('error.readOnlyFile'));
-        return;
-      }
-      try {
-        saveButton.disabled = true;
-        savingModal.showSaving();
-        status.set(t('status.requestingSave'));
-        const savePayload = await editor.requestSave();
-
-        if (snapshot === null) {
-          // Legacy .elp first-save: create a fresh .elpx alongside the
-          // original. After this the snapshot points at the new file and
-          // future saves use the normal update path.
-          status.set(t('status.creatingFile'));
-          const created = await createFile({
-            token,
-            name: targetName,
-            bytes: savePayload.bytes,
-            parentId: parents[0],
-          });
-          snapshot = {
-            id: created.id,
-            name: created.name,
-            modifiedTime: created.modifiedTime,
-            version: created.version,
-            canEdit: true,
-          };
-          replaceFileIdInUrl(created.id);
-          setEditorTitle(root, created.name);
-        } else {
-          status.set(t('status.checkingRemote'));
-          const currentSnapshot = snapshot;
-          const saved = await saveDriveFile({
-            token,
-            snapshot: currentSnapshot,
-            bytes: savePayload.bytes,
-            resolveConflict: () =>
-              confirmOverwriteRemoteChange(currentSnapshot.name),
-          });
-          if (!saved) {
-            status.set(t('status.saveCancelled'), 'warning');
-            savingModal.hide();
-            return;
-          }
-          currentSnapshot.modifiedTime = saved.modifiedTime;
-          currentSnapshot.version = saved.version;
-        }
-
-        dirty = false;
-        status.set(t('status.saved'), 'success');
-        savingModal.hide();
-        void publishElpxThumbnail({
-          token,
-          fileId: snapshot.id,
-          resourceKey: snapshot.resourceKey,
-          bytes: savePayload.bytes,
-        });
-      } catch (error) {
-        savingModal.showError(formatError(error));
-        status.set(formatError(error), 'error');
-      } finally {
-        saveButton.disabled = !canEdit;
-      }
-    }
-
-    window.addEventListener('beforeunload', event => {
-      if (dirty) {
-        event.preventDefault();
-      }
-    });
+    await openEditor(
+      root,
+      status,
+      token,
+      { ...metadata, resourceKey: resourceKey ?? metadata.resourceKey },
+      bytes,
+    );
   }
 }
 
-/** True for the legacy `.elp` extension, false for `.elpx` and everything else. */
-function isLegacyElpFilename(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower.endsWith('.elp') && !lower.endsWith('.elpx');
-}
+// Both /create and /open use the same import and durable save lifecycle.
+export async function openEditor(
+  root: HTMLElement,
+  status: StatusView,
+  token: string,
+  initial: DriveFileMetadata,
+  bytes: ArrayBuffer,
+  created = false,
+): Promise<void> {
+  const button = requiredElement(root, '#save-drive') as HTMLButtonElement;
+  const share = requiredElement(root, '#share-link') as HTMLButtonElement;
+  const savingModal = new SavingModal();
+  const legacy = initial.name.toLowerCase().endsWith('.elp');
+  const targetName = initial.name.replace(/\.elp$/i, '.elpx');
+  let file = initial;
+  setEditorTitle(root, targetName);
+  status.set(t('status.loadingEditor'));
+  const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
+    hideUI: { fileMenu: true, saveButton: true, userMenu: true },
+  });
+  await editor.load();
+  status.set(t('status.opening'));
+  await editor.openFile({ bytes, filename: initial.name });
+  if (!legacy) bindShare();
+  if (!legacy && file.capabilities?.canEdit === false) {
+    status.set(t('status.openedReadOnly'), 'warning');
+    return;
+  }
+  button.disabled = false;
+  status.set(
+    legacy
+      ? t('status.openedLegacy')
+      : created
+        ? t('status.created')
+        : t('status.opened'),
+    legacy ? 'warning' : 'success',
+  );
+  button.addEventListener('click', () => void save());
 
-function convertElpToElpxName(name: string): string {
-  return name.replace(/\.elp$/i, '.elpx');
-}
+  function bindShare() {
+    share.disabled = true;
+    if (file.capabilities?.canShare !== false) {
+      enableShareButton(share, {
+        token,
+        fileId: file.id,
+        filename: file.name,
+        resourceKey: file.resourceKey,
+        status,
+      });
+    }
+  }
 
-/**
- * After a legacy `.elp` is converted to `.elpx`, point the address-bar
- * fileId at the new Drive file so a refresh re-opens what the user just
- * saved instead of the original `.elp`.
- */
-function replaceFileIdInUrl(newFileId: string): void {
-  const url = new URL(window.location.href);
-  url.searchParams.set('fileId', newFileId);
-  window.history.replaceState(null, '', url.toString());
+  function warn(event: BeforeUnloadEvent) {
+    event.preventDefault();
+  }
+  function unsaved() {
+    window.addEventListener('beforeunload', warn);
+    status.set(t('status.unsaved'), 'warning');
+  }
+  editor.onMessage(message => {
+    if (
+      message.type === 'EXELEARNING_EVENT' &&
+      message.event === 'PROJECT_DIRTY'
+    )
+      unsaved();
+    if (message.type === 'REQUEST_SAVE') button.click();
+  });
+
+  async function save(): Promise<void> {
+    button.disabled = true;
+    savingModal.showSaving();
+    try {
+      status.set(t('status.requestingSave'));
+      const payload = await editor.requestSave();
+      // A legacy ELP stays intact. Only its new ELPX may be updated.
+      const convert = legacy && file.id === initial.id;
+      status.set(
+        convert ? t('status.creatingFile') : t('status.checkingRemote'),
+      );
+      const saved = convert
+        ? await createFile({
+            token,
+            name: targetName,
+            bytes: payload.bytes,
+            parentId: initial.parents?.[0],
+          })
+        : await saveDriveFile({
+            token,
+            snapshot: file,
+            bytes: payload.bytes,
+            resolveConflict: () => confirmOverwriteRemoteChange(file.name),
+          });
+      if (!saved) {
+        status.set(t('status.saveCancelled'), 'warning');
+        savingModal.hide();
+        return;
+      }
+      if (saved.id !== file.id) {
+        // A conflict copy becomes the target for retries, sharing and thumbnails.
+        file = saved;
+        const url = new URL(window.location.href);
+        url.pathname = APP_BASE_URL + 'open/';
+        url.searchParams.delete('folderId');
+        url.searchParams.set('fileId', file.id);
+        url.searchParams.set('mode', 'editor');
+        window.history.replaceState(null, '', url);
+        setEditorTitle(root, file.name);
+        bindShare();
+      } else {
+        file = { ...file, ...saved };
+      }
+      if (await payload.confirm()) {
+        window.removeEventListener('beforeunload', warn);
+        status.set(t('status.saved'), 'success');
+      } else {
+        unsaved();
+      }
+      savingModal.hide();
+      void publishElpxThumbnail({
+        token,
+        fileId: file.id,
+        resourceKey: file.resourceKey,
+        bytes: payload.bytes,
+      });
+    } catch (error) {
+      savingModal.showError(formatError(error));
+      status.set(formatError(error), 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
 }

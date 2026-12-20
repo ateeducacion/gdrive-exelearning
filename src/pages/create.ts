@@ -3,21 +3,16 @@ import { BLANK_TEMPLATE_PATH } from '../config';
 import { createFile, listFiles } from '../drive/drive-api';
 import {
   type DriveCreateState,
-  type OpenedDriveFileSnapshot,
   parseDriveStateFromParams,
 } from '../drive/drive-state';
-import { publishElpxThumbnail } from '../drive/drive-thumbnail';
-import { saveDriveFile } from '../drive/drive-upload';
-import { EditorFrame } from '../editor/editor-frame';
 import { t } from '../i18n';
-import { confirmOverwriteRemoteChange, SavingModal } from '../ui/dialogs';
 import {
   closeEditor,
   renderEditorPage,
   requiredElement,
-  setEditorTitle,
 } from '../ui/editor-shell';
 import { formatError, StatusView } from '../ui/status';
+import { openEditor } from './open-editor';
 
 export async function renderCreate(root: HTMLElement): Promise<void> {
   const params = new URLSearchParams(window.location.search);
@@ -30,7 +25,6 @@ export async function renderCreate(root: HTMLElement): Promise<void> {
 
   renderEditorPage(root, t('status.connecting'));
   const status = new StatusView(requiredElement(root, '#status'));
-  const saveButton = requiredElement(root, '#save-drive') as HTMLButtonElement;
   const openButton = requiredElement(
     root,
     '#authorize-open',
@@ -39,7 +33,6 @@ export async function renderCreate(root: HTMLElement): Promise<void> {
     root,
     '#back-to-drive',
   ) as HTMLButtonElement;
-  const savingModal = new SavingModal();
 
   openButton.textContent = t('toolbar.authorizeCreate');
   closeButton.addEventListener('click', () => closeEditor());
@@ -98,80 +91,7 @@ export async function renderCreate(root: HTMLElement): Promise<void> {
       resourceKey: createState.folderResourceKey,
     });
 
-    const snapshot: OpenedDriveFileSnapshot = {
-      id: created.id,
-      name: created.name,
-      modifiedTime: created.modifiedTime,
-      version: created.version,
-      canEdit: true,
-    };
-    setEditorTitle(root, created.name);
-
-    status.set(t('status.loadingEditor'));
-    const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
-      hideUI: { fileMenu: true, saveButton: true, userMenu: true },
-    });
-    let dirty = false;
-    editor.onMessage(message => {
-      if (
-        message.type === 'EXELEARNING_EVENT' &&
-        (message as { event?: string }).event === 'PROJECT_DIRTY'
-      ) {
-        dirty = true;
-        status.set(t('status.unsaved'), 'warning');
-      }
-      if (message.type === 'REQUEST_SAVE') {
-        saveButton.click();
-      }
-    });
-
-    await editor.load();
-    await editor.openFile({ bytes: editorBytes, filename: created.name });
-    saveButton.disabled = false;
-    status.set(t('status.created'), 'success');
-    saveButton.addEventListener('click', () => void save());
-
-    async function save(): Promise<void> {
-      try {
-        saveButton.disabled = true;
-        savingModal.showSaving();
-        status.set(t('status.requestingSave'));
-        const savePayload = await editor.requestSave();
-        status.set(t('status.checkingRemote'));
-        const saved = await saveDriveFile({
-          token,
-          snapshot,
-          bytes: savePayload.bytes,
-          resolveConflict: () => confirmOverwriteRemoteChange(snapshot.name),
-        });
-        if (!saved) {
-          status.set(t('status.saveCancelled'), 'warning');
-          savingModal.hide();
-          return;
-        }
-        snapshot.modifiedTime = saved.modifiedTime;
-        snapshot.version = saved.version;
-        dirty = false;
-        status.set(t('status.saved'), 'success');
-        savingModal.hide();
-        void publishElpxThumbnail({
-          token,
-          fileId: snapshot.id,
-          bytes: savePayload.bytes,
-        });
-      } catch (error) {
-        savingModal.showError(formatError(error));
-        status.set(formatError(error), 'error');
-      } finally {
-        saveButton.disabled = false;
-      }
-    }
-
-    window.addEventListener('beforeunload', event => {
-      if (dirty) {
-        event.preventDefault();
-      }
-    });
+    await openEditor(root, status, token, created, editorBytes, true);
   }
 }
 

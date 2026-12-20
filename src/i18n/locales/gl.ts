@@ -123,6 +123,7 @@ const gl: Messages = {
   'share.workspaceHint':
     'Pode que o administrador do teu Google Workspace restrinxa “Calquera persoa coa ligazón”. Aínda así podes compartir o ficheiro con persoas do teu dominio desde Google Drive; ábreno con Abrir con → eXeLearning.',
 
+  'viewer.retry': 'Non se puido cargar a vista previa. Tentar de novo.',
   'viewer.errorTitle': 'Non se puido abrir este ficheiro',
   'viewer.legacyClickEdit': 'Preme Editar para abrilo no editor.',
   'viewer.legacyUnsupported':

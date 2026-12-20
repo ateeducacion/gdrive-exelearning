@@ -1,7 +1,5 @@
 import { requestAccessToken } from '../auth/google-token-client';
-import { ELPX_MIME_TYPE } from '../config';
 import { fetchEditableDriveFile } from '../drive/drive-download';
-import { publishElpxThumbnailFromEntries } from '../drive/drive-thumbnail';
 import { type MountedPackage, mountPackage } from '../elpx/mount-package';
 import { validatePackage } from '../elpx/package-validator';
 import { readPackage, ZipReadError } from '../elpx/zip-reader';
@@ -102,7 +100,7 @@ export async function renderViewerMode(
     });
     setEditorTitle(root, metadata.name);
 
-    const isLegacyElp = isLegacyElpFilename(metadata.name);
+    const isLegacyElp = metadata.name.toLowerCase().endsWith('.elp');
     const canEdit = isLegacyElp
       ? true
       : metadata.capabilities?.canEdit !== false;
@@ -148,21 +146,6 @@ export async function renderViewerMode(
       validation = validatePackageFallback(metadata.name);
     }
 
-    const needsThumbnail = metadata.hasThumbnail !== true;
-    const needsMimeFix = metadata.mimeType !== ELPX_MIME_TYPE;
-    if (entries && (needsThumbnail || needsMimeFix)) {
-      // Backfill on first open so files uploaded to Drive outside this app
-      // (where Drive auto-detects the .elpx as application/zip and shows its
-      // generic ZIP preview) get retagged with our custom MIME plus the
-      // screenshot.png as `thumbnailLink`. Fire-and-forget.
-      void publishElpxThumbnailFromEntries({
-        token,
-        fileId: metadata.id,
-        resourceKey: ctx.resourceKey,
-        entries,
-      });
-    }
-
     if (!validation?.valid || !entries) {
       const legacy = validation?.legacy ?? isLegacyElp;
       const message =
@@ -198,11 +181,6 @@ export async function renderViewerMode(
   }
 
   window.addEventListener('beforeunload', teardownViewerSession);
-}
-
-function isLegacyElpFilename(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower.endsWith('.elp') && !lower.endsWith('.elpx');
 }
 
 /**
