@@ -1,4 +1,4 @@
-import { ZipReadError } from '../elpx/zip-reader';
+import { ZipReadError } from '../../vendor/embedding/package-reader.min.js';
 import { t } from '../i18n';
 /**
  * Helpers for the students-facing public link: `<app>/view?fileId=…`.

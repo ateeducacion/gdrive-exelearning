@@ -131,9 +131,14 @@ export async function openEditor(
   const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
     hideUI: { fileMenu: true, saveButton: true, userMenu: true },
   });
-  await editor.load();
-  status.set(t('status.opening'));
-  await editor.openFile({ bytes, filename: initial.name });
+  try {
+    await editor.load();
+    status.set(t('status.opening'));
+    await editor.openFile({ bytes, filename: initial.name });
+  } catch (error) {
+    editor.destroy();
+    throw error;
+  }
   if (!legacy) bindShare();
   if (!legacy && file.capabilities?.canEdit === false) {
     status.set(t('status.openedReadOnly'), 'warning');
@@ -222,7 +227,8 @@ export async function openEditor(
       } else {
         file = { ...file, ...saved };
       }
-      if (await payload.confirm()) {
+      // The file is already stored. A lost acknowledgement must keep the editor dirty.
+      if (await payload.confirm().catch(() => false)) {
         window.removeEventListener('beforeunload', warn);
         status.set(t('status.saved'), 'success');
       } else {

@@ -1,8 +1,12 @@
+import {
+  type PackageEntries,
+  readPackage,
+  ZipReadError,
+} from '../../vendor/embedding/package-reader.min.js';
 import { requestAccessToken } from '../auth/google-token-client';
 import { fetchEditableDriveFile } from '../drive/drive-download';
 import { type MountedPackage, mountPackage } from '../elpx/mount-package';
 import { validatePackage } from '../elpx/package-validator';
-import { readPackage, ZipReadError } from '../elpx/zip-reader';
 import { t } from '../i18n';
 import {
   closeEditor,
@@ -132,7 +136,7 @@ export async function renderViewerMode(
 
     status.set(t('status.readingPackage'));
     let validation: ReturnType<typeof validatePackage> | null = null;
-    let entries: ReadonlyMap<string, Uint8Array> | null = null;
+    let entries: PackageEntries | null = null;
     try {
       const result = await readPackage(bytes);
       entries = result.entries;

@@ -72,12 +72,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ateeducacion/exelearning
-          ref: fc6a1c0ea656fe4c010a1d3be32f495590c6c1a0
+          ref: e277695be7e211461986433b7715dae3c0b47a7d
           path: .cache/preview-source
           persist-credentials: false
-          sparse-checkout: |
-            public/app/workarea/interface/elements/preview
-            public/app/workarea/utils
+          sparse-checkout: public/app/embedding
 
       - name: Compare the shared preview modules
         run: make verify-preview EDITOR_SOURCE_DIR=.cache/preview-source

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ZipReadError } from '../elpx/zip-reader';
+import { ZipReadError } from '../../vendor/embedding/package-reader.min.js';
 import { DriveApiError } from './drive-api';
 import {
   buildDriveFileUrl,

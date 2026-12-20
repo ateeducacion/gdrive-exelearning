@@ -1,9 +1,24 @@
 import '../../vendor/player/exe-external-media-host.min.js';
+import {
+  type PackageInput,
+  PREVIEW_SANDBOX,
+  renderPackage,
+} from '../../vendor/embedding/package-reader.min.js';
 import child from '../../vendor/player/exe-external-media-child.min.js?raw';
-import { PREVIEW_SANDBOX } from '../../vendor/workarea/interface/elements/preview/previewDocument.js';
 import { EDITOR_PATH } from '../config';
 import { t } from '../i18n';
-import { type PackageInput, renderPackage } from './render-package';
+
+declare global {
+  interface Window {
+    exeExternalMediaHost: {
+      deferProviderFrames(html: string): string;
+      attach(
+        frame: HTMLIFrameElement,
+        options: { inline: true; policy: { strict: true } },
+      ): { detach(): void };
+    };
+  }
+}
 
 export interface MountedPackage {
   teardown: () => void;

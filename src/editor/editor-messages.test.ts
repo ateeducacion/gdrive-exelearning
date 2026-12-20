@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeBytes } from './editor-messages';
+import { normalizeBytes } from '../../vendor/embedding/EmbeddingClient.js';
 
 describe('editor save bytes', () => {
   it('keeps the original buffer and respects view offsets', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEntryPath } from './paths';
+import { normalizeEntryPath } from '../../vendor/embedding/package-reader.min.js';
 
 describe('normalizeEntryPath', () => {
   it('strips leading slashes and collapses `.` segments', () => {

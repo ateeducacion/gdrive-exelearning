@@ -5,7 +5,7 @@ import {
   looksLikeZip,
   readPackage,
   ZipReadError,
-} from './zip-reader';
+} from '../../vendor/embedding/package-reader.min.js';
 
 function buildZip(entries: Record<string, Uint8Array>): ArrayBuffer {
   const bytes = zipSync(entries);
@@ -32,13 +32,15 @@ describe('looksLikeZip', () => {
 });
 
 describe('readPackage', () => {
-  it('returns a map of entry paths to bytes', async () => {
+  it('keeps documents as bytes and video as a reusable Blob', async () => {
     const zip = buildZip({
       'index.html': enc.encode('<html></html>'),
       'assets/style.css': enc.encode('body{}'),
+      'clip.mp4': enc.encode('movie'),
     });
     const result = await readPackage(zip);
-    expect(result.entries.size).toBe(2);
+    expect(result.entries.size).toBe(3);
+    expect(result.entries.get('clip.mp4')).toBeInstanceOf(Blob);
     expect(result.entries.get('index.html')).toBeInstanceOf(Uint8Array);
     expect(result.entries.get('assets/style.css')).toBeInstanceOf(Uint8Array);
     expect(result.totalUncompressedBytes).toBeGreaterThan(0);

@@ -3,13 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { strToU8, zipSync } from 'fflate';
 import { chromium, firefox, webkit } from 'playwright';
 import { preview } from 'vite';
-import { readPackage, renderPackage } from '../dist/reader/package-reader.js';
+import { readPackage, renderPackage } from '../vendor/embedding/package-reader.min.js';
 
 const archive = Buffer.from(
   zipSync({
     'index.html':
       strToU8(`<html><head><script src="theme/init.js"></script></head>
     <body><a href="html/next.html?q=test&exe-teacher=1#end">Next</a>
+    <button onclick="parent.postMessage({type:'exe-download-elpx'},'*')">Original</button>
+    <video src="files/clip.mp4" preload="none"></video>
     <div data-idevice-path="idevices/form/" data-idevice-template="form.html"></div>
     <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></body></html>`),
     'idevices/form/form.html': strToU8('<div>{content}</div>'),
@@ -22,6 +24,7 @@ const archive = Buffer.from(
     <a href="../index.html">Home</a></body></html>`),
     'theme/style.css': strToU8('a { color: rgb(10, 20, 30) }'),
     'files/example.txt': strToU8('example'),
+    'files/clip.mp4': strToU8('fixture'),
   }),
 );
 // The standalone module is also consumed by Omeka S Playground.
@@ -47,6 +50,7 @@ const editorHtml = `<!doctype html><body tabindex="0"><script>
       document.body.textContent = 'Exporting ' + requests.length;
     } else if (data.type === 'CONFIRM_SAVE') {
       confirmed.push(data.requestId);
+      if (window.confirmError) return reply('CONFIRM_SAVE_ERROR', data.requestId);
       reply('STATE', 'old', { isDirty: false });
       reply('STATE', data.requestId, { isDirty: window.newer === true });
     }
@@ -119,6 +123,10 @@ try {
       Array(2).fill(route === 'view' ? undefined : 'Bearer fixture'),
     );
     assert.equal(await frame.locator('title').textContent(), 'null:false');
+    assert.match(await frame.locator('video').getAttribute('src'), /^blob:/);
+    const original = page.waitForEvent('download');
+    await frame.getByText('Original').click();
+    assert.deepEqual(await readFile(await (await original).path()), archive);
     const template = frame.locator('[data-idevice-template]');
     assert.equal(
       await template.getAttribute('data-idevice-template'),
@@ -257,6 +265,14 @@ try {
       assert.equal(uploads.length, 2);
       assert(writes.slice(copyStart).some(path => path.endsWith('/copy123456789')));
       assert(!writes.slice(copyStart).some(path => path.endsWith('/file123456789')));
+      // Drive accepted the bytes. A missing editor acknowledgement must not repeat the upload.
+      await editor.evaluate(() => { window.confirmError = true; });
+      await submit(7);
+      await page.locator('#save-drive:enabled').waitFor();
+      await page.locator('#status[data-kind="warning"]').waitFor();
+      assert.equal(uploads.length, 3);
+      assert(await warns());
+      assert.equal(await page.locator('.saving-modal--visible').count(), 0);
       version = '1';
       uploads.length = 0;
       // Exercise the installed editor's native save path with the shipped template.

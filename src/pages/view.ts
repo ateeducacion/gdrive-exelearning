@@ -1,3 +1,4 @@
+import { readPackage } from '../../vendor/embedding/package-reader.min.js';
 import { requireGoogleApiKey } from '../config';
 import { downloadPublicFile, getPublicFileMetadata } from '../drive/drive-api';
 import {
@@ -6,7 +7,6 @@ import {
 } from '../drive/public-link';
 import { mountPackage } from '../elpx/mount-package';
 import { validatePackage } from '../elpx/package-validator';
-import { readPackage } from '../elpx/zip-reader';
 import { t } from '../i18n';
 import { requiredElement, setEditorTitle } from '../ui/editor-shell';
 import { StatusView } from '../ui/status';
