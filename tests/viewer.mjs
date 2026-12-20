@@ -182,11 +182,15 @@ try {
 
       assert.deepEqual(writes, []);
       const editUrl = page.url();
+      const warns = () => page.evaluate(() =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
       canEdit = false;
       await page.goto(editUrl);
       await editor.filter({ hasText: 'Importing' }).waitFor();
+      await editor.evaluate(() => reply('EXELEARNING_EVENT', null, { event: 'PROJECT_DIRTY' }));
       await editor.evaluate(() => reply('OPEN_FILE_SUCCESS', openId));
       await page.locator('#status[data-kind="warning"]').waitFor();
+      assert(!(await warns()));
       // Older editors bind a local download even when Save is hidden.
       await editor.evaluate(() => {
         addEventListener('keydown', e => {
@@ -202,9 +206,14 @@ try {
 
       await page.goto(server.resolvedUrls.local[0] + 'create/?hl=en');
       await editor.filter({ hasText: 'Importing' }).waitFor();
+      // A theme can be installed before the editor acknowledges OPEN_FILE.
+      await editor.evaluate(() => reply('EXELEARNING_EVENT', null, { event: 'PROJECT_DIRTY' }));
       await editor.press('Meta+s');
+      assert(await save.isDisabled());
       await editor.evaluate(() => reply('OPEN_FILE_SUCCESS', openId));
       await page.locator('#save-drive:enabled').waitFor();
+      assert(await warns());
+      assert.equal(await page.locator('#status').getAttribute('data-kind'), 'warning');
       await editor.press('Control+s');
       await editor.filter({ hasText: 'Exporting' }).waitFor();
       assert(await save.isDisabled());
@@ -219,6 +228,7 @@ try {
       assert.deepEqual(uploads, [Buffer.from([1, 2, 3])]);
 
       assert(await editor.evaluate(() => confirmSave && confirmed[0] === requests[0]));
+      assert(!(await warns()));
 
       // Reject empty exports, failed writes and cancelled copies without acknowledging them.
       const submit = async (count, size = 3) => {
@@ -229,8 +239,6 @@ try {
           reply('SAVE_FILE', requests.at(-1), { bytes: new ArrayBuffer(size) });
         }, size);
       };
-      const warns = () => page.evaluate(() =>
-        !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
       await editor.evaluate(() => reply('EXELEARNING_EVENT', null, { event: 'PROJECT_DIRTY' }));
       await page.locator('#status[data-kind="warning"]').waitFor();
       await submit(2, 0);

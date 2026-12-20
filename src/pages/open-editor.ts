@@ -131,9 +131,22 @@ export async function openEditor(
   const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
     hideUI: { fileMenu: true, saveButton: true, userMenu: true },
   });
+  let editable = false;
+  let changedDuringImport = false;
   try {
     await editor.load();
     status.set(t('status.opening'));
+    // Installing a project style can change the document before OPEN_FILE_SUCCESS.
+    editor.onMessage(message => {
+      if (
+        message.type === 'EXELEARNING_EVENT' &&
+        message.event === 'PROJECT_DIRTY'
+      ) {
+        if (editable) unsaved();
+        else changedDuringImport = true;
+      }
+      if (editable && message.type === 'REQUEST_SAVE') button.click();
+    });
     await editor.openFile({ bytes, filename: initial.name });
   } catch (error) {
     editor.destroy();
@@ -144,6 +157,7 @@ export async function openEditor(
     status.set(t('status.openedReadOnly'), 'warning');
     return;
   }
+  editable = true;
   button.disabled = false;
   status.set(
     legacy
@@ -153,6 +167,7 @@ export async function openEditor(
         : t('status.opened'),
     legacy ? 'warning' : 'success',
   );
+  if (changedDuringImport) unsaved();
   button.addEventListener('click', () => void save());
 
   function bindShare() {
@@ -175,14 +190,6 @@ export async function openEditor(
     window.addEventListener('beforeunload', warn);
     status.set(t('status.unsaved'), 'warning');
   }
-  editor.onMessage(message => {
-    if (
-      message.type === 'EXELEARNING_EVENT' &&
-      message.event === 'PROJECT_DIRTY'
-    )
-      unsaved();
-    if (message.type === 'REQUEST_SAVE') button.click();
-  });
 
   async function save(): Promise<void> {
     button.disabled = true;

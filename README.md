@@ -80,8 +80,9 @@ integration), see [`SELF-HOSTING.md`](SELF-HOSTING.md).
 See [the editor protocol](AGENTS.md#editor-integration-conventions) and
 [the reader build and tests](vendor/README.md). Drive waits for the editor
 to confirm the file import before enabling the Save button or shortcut.
-Opening a file does not update its metadata. Failed or cancelled uploads
-keep the unsaved warning. The pinned v4.0.6 editor supports native save.
+Opening a file does not update its metadata. Installing a style during
+import keeps the unsaved warning until the change is saved. Failed or
+cancelled uploads keep the warning too. The pinned v4.0.6 editor supports native save.
 Confirming persistence inside the editor and isolating unsaved previews require
 [eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55).
 The Drive reader runs independently on both `/open` and `/view`.
