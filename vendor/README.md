@@ -14,8 +14,8 @@ is not required. The installed editor still owns its own editing and preview UI.
   accept teacher mode only from the host (always off in Drive),
   inline escapeHtml from the same commit's
   missingAssetsNotice.js, keep only the child injector from previewExternalMedia
-  and reserve its script path. Vite imports the child as text and runs only
-  the host bundle in the app.
+  and reserve its script path. Skip the player tag in iDevice templates.
+  Vite imports the child as text and runs only the host bundle in the app.
 
 ## Standalone reader
 

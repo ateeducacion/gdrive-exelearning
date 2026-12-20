@@ -10,7 +10,9 @@ const archive = Buffer.from(
     'index.html':
       strToU8(`<html><head><script src="theme/init.js"></script></head>
     <body><a href="html/next.html?q=test&exe-teacher=1#end">Next</a>
+    <div data-idevice-path="idevices/form/" data-idevice-template="form.html"></div>
     <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></body></html>`),
+    'idevices/form/form.html': strToU8('<div>{content}</div>'),
     'theme/init.js': strToU8(
       'document.title = window.origin + ":" + location.search.includes("exe-teacher")',
     ),
@@ -99,6 +101,11 @@ try {
       Array(2).fill(route === 'view' ? undefined : 'Bearer fixture'),
     );
     assert.equal(await frame.locator('title').textContent(), 'null:false');
+    const template = frame.locator('[data-idevice-template]');
+    assert.equal(
+      await template.getAttribute('data-idevice-template'),
+      '<div>{content}</div>',
+    );
     assert.equal(await frame.locator('iframe[src*="youtube.com"]').count(), 0);
     await frame.getByRole('button').first().waitFor();
     await frame.getByText('Next').click();
