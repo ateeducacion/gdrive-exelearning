@@ -9,7 +9,7 @@ is not required. The installed editor still owns its own editing and preview UI.
   Copy the four files together and review the pinned build hash in package.json
   when upgrading. Run `npm run verify:player`.
 * `embedding/` contains two unmodified ES modules from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/b02ee9961f95c7bc052bde25f94fd3009994663d/public/app/embedding)
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/153c82e92849002ed0c6e60c3213511f5eced329/public/app/embedding)
   under the project's AGPL license. The client handles editor messages and
   save confirmations. The optional reader includes fflate and its license.
   Drive supplies the player, opaque iframe and the editor root for assets.
@@ -19,8 +19,8 @@ To update those modules, check out the reviewed core revision and run
 `make sync-preview EDITOR_SOURCE_DIR=../exelearning`. Update the source
 reference here and in CI together. Run
 `make verify-preview EDITOR_SOURCE_DIR=../exelearning` to compare the
-files without modifying them. This source reference is independent of
-the installed editor version.
+files without modifying them. CI builds the test editor from that same
+checkout. Release builds still use the version in `.editor-version`.
 
 ## Browser tests
 

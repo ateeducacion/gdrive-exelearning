@@ -43,8 +43,24 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Download eXeLearning editor
-        run: make download-editor EXELEARNING_EDITOR_REF="$(tr -d '[:space:]' < .editor-version)"
+      - name: Check out the matching editor and preview modules
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning
+          ref: 153c82e92849002ed0c6e60c3213511f5eced329
+          path: .cache/preview-source
+          persist-credentials: false
+
+      - name: Compare the shared preview modules
+        run: make verify-preview EDITOR_SOURCE_DIR=.cache/preview-source
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build the editor used by the viewer tests
+        working-directory: .cache/preview-source
+        run: |
+          bun install --frozen-lockfile
+          OUTPUT_DIR="$GITHUB_WORKSPACE/public/editor" bun run build:static
 
       - name: Build production bundle
         run: npm run build
@@ -67,15 +83,3 @@ jobs:
           test -f dist/open/index.html
           test -f dist/create/index.html
           test -n "$(find dist/editor -type f -print -quit)"
-
-      - name: Check out the shared preview modules
-        uses: actions/checkout@v7
-        with:
-          repository: ateeducacion/exelearning
-          ref: b02ee9961f95c7bc052bde25f94fd3009994663d
-          path: .cache/preview-source
-          persist-credentials: false
-          sparse-checkout: public/app/embedding
-
-      - name: Compare the shared preview modules
-        run: make verify-preview EDITOR_SOURCE_DIR=.cache/preview-source
