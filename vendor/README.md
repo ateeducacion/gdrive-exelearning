@@ -9,7 +9,7 @@ is not required. The installed editor still owns its own editing and preview UI.
   Copy the four files together and review the pinned build hash in package.json
   when upgrading. Run `npm run verify:player`.
 * `embedding/` contains two unmodified ES modules from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/332ab362000c28cbafd77d6fc48ce9ec8faafcf0/public/app/embedding)
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/2c898860fe048e2d1071ce689b7a1d7ba298a069/public/app/embedding)
   under the project's AGPL license. The client handles editor messages and
   save confirmations. The optional reader includes fflate and its license.
   Drive supplies the player, opaque iframe and the editor root for assets.

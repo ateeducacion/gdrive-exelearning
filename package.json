@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:viewer": "node tests/viewer.mjs",
-    "verify:player": "node vendor/player/verify.mjs vendor/player --build-hash 67e86e6c0050b6ea3dd7d3447c49cee57fcb269813439808f2e3427c2145eb3f"
+    "verify:player": "node vendor/player/verify.mjs vendor/player --build-hash 1c1452ddea048be2e12fac993c14727cc022de6f7f8904dab69c78494067d519"
   },
   "dependencies": {
     "fflate": "^0.8.4"
