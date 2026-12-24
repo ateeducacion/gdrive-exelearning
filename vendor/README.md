@@ -5,11 +5,11 @@ is not required. The installed editor still owns its own editing and preview UI.
 
 * `player/` contains the unmodified eXeLearning external-media 1.2.0-rc.3
   distribution (protocol 1) and verifier from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f/public/app/common/exe_external_media/dist).
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/91dad3a313fd657ddeebf1c814058bb66f872441/public/app/common/exe_external_media/dist).
   Copy the four files together and review the pinned build hash in package.json
   when upgrading. Run `npm run verify:player`.
 * `embedding/` contains two unmodified ES modules from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/5a3156e9d388f277a70261aeef7b05c5f9afe04f/public/app/embedding)
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/91dad3a313fd657ddeebf1c814058bb66f872441/public/app/embedding)
   under the project's AGPL license. The client handles editor messages and
   save confirmations. The optional reader includes fflate and its license.
   Drive supplies the player, opaque iframe and the editor root for assets.

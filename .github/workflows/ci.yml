@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ateeducacion/exelearning
-          ref: 5a3156e9d388f277a70261aeef7b05c5f9afe04f
+          ref: 91dad3a313fd657ddeebf1c814058bb66f872441
           path: .cache/preview-source
           persist-credentials: false
 
