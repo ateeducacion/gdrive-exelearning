@@ -1,4 +1,7 @@
-import { readPackage } from '../../vendor/embedding/package-reader.min.js';
+import {
+  DEFAULT_LIMITS,
+  readPackage,
+} from '../../vendor/embedding/package-reader.min.js';
 import { requireGoogleApiKey } from '../config';
 import { downloadPublicFile, getPublicFileMetadata } from '../drive/drive-api';
 import {
@@ -35,6 +38,12 @@ export async function renderPublicView(root: HTMLElement): Promise<void> {
     setEditorTitle(root, metadata.name);
     if (metadata.capabilities?.canDownload === false) {
       throw new Error(t('viewer.downloadForbidden', { name: metadata.name }));
+    }
+
+    const size = Number(metadata.size);
+    const max = DEFAULT_LIMITS.maxCompressedBytes;
+    if (size > max) {
+      throw new Error(t('error.packageTooLarge', { size, max }));
     }
 
     status.set(t('status.downloading'));
