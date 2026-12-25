@@ -30,13 +30,14 @@ export class ZipReadError extends Error {
   readonly params?: Record<string, string | number>;
   constructor(code: ZipReadErrorCode, key: MessageKey, params?: Record<string, string | number>);
 }
-export function readPackage(buffer: ArrayBuffer, limits?: ZipReadLimits): Promise<ZipReadResult>;
+/** Prefer a Blob: stored audio and video are then parts of it, not copies. */
+export function readPackage(archive: Blob | ArrayBuffer, limits?: ZipReadLimits): Promise<ZipReadResult>;
 
 export interface PackageInput {
   entries: PackageEntries;
   indexEntry: string;
   filename: string;
-  bytes: ArrayBuffer;
+  bytes: Blob | ArrayBuffer;
 }
 
 export function renderPackage(

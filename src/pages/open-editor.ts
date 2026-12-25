@@ -26,7 +26,7 @@ export interface EditorModeContext {
    */
   prefetched?: {
     metadata: DriveFileMetadata;
-    bytes: ArrayBuffer;
+    bytes: Blob;
   };
 }
 
@@ -87,7 +87,7 @@ export async function renderEditorMode(
     openButton.hidden = true;
 
     let metadata: DriveFileMetadata;
-    let bytes: ArrayBuffer;
+    let bytes: Blob;
     if (ctx.prefetched) {
       ({ metadata, bytes } = ctx.prefetched);
     } else {
@@ -106,7 +106,7 @@ export async function renderEditorMode(
       status,
       token,
       { ...metadata, resourceKey: resourceKey ?? metadata.resourceKey },
-      bytes,
+      await bytes.arrayBuffer(),
     );
   }
 }
