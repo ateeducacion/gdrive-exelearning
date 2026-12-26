@@ -44,7 +44,7 @@ export interface PackageValidation {
  * pre-`.elpx` project.
  */
 export function inspectPackage(
-  entries: ReadonlyMap<string, Uint8Array>,
+  entries: ReadonlyMap<string, unknown>,
 ): PackageShape {
   let indexEntry: string | null = null;
   for (const candidate of ROOT_INDEX_CANDIDATES) {
@@ -90,7 +90,7 @@ export function inspectPackage(
  * non-versioned `content.*` files).
  */
 export function validatePackage(
-  entries: ReadonlyMap<string, Uint8Array>,
+  entries: ReadonlyMap<string, unknown>,
   filename = '',
 ): PackageValidation {
   const shape = inspectPackage(entries);

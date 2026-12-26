@@ -34,6 +34,7 @@ export type DriveFileMetadata = {
   size?: string;
   md5Checksum?: string;
   version?: string;
+  headRevisionId?: string;
   parents?: string[];
   resourceKey?: string;
   webViewLink?: string;
@@ -108,7 +109,7 @@ export async function getFileMetadata(
   const normalized = normalizeFileRequest(fileIdOrOptions, options);
   const fields =
     options?.fields ??
-    'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
+    'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
@@ -130,13 +131,11 @@ export function downloadFile(
   fileId: string,
   options: DownloadFileOptions,
 ): Promise<Blob>;
-export function downloadFile(
-  options: LegacyDriveRequestOptions,
-): Promise<ArrayBuffer>;
+export function downloadFile(options: LegacyDriveRequestOptions): Promise<Blob>;
 export async function downloadFile(
   fileIdOrOptions: string | LegacyDriveRequestOptions,
   options?: DownloadFileOptions,
-): Promise<Blob | ArrayBuffer> {
+): Promise<Blob> {
   const normalized = normalizeFileRequest(fileIdOrOptions, options);
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
@@ -152,9 +151,7 @@ export async function downloadFile(
   });
 
   await assertDriveResponse(response);
-  return typeof fileIdOrOptions === 'string'
-    ? response.blob()
-    : response.arrayBuffer();
+  return response.blob();
 }
 
 export function updateFileContent(
@@ -187,6 +184,8 @@ export async function updateFileContent(
     `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
       uploadType: 'media',
+      fields:
+        'id,name,mimeType,modifiedTime,version,headRevisionId,resourceKey,capabilities(canEdit,canShare)',
       supportsAllDrives: 'true',
     },
   );
@@ -220,7 +219,7 @@ export async function createFile(
     uploadType: 'multipart',
     fields:
       normalized.fields ??
-      'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
+      'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
     supportsAllDrives: 'true',
   });
   const metadata = {
@@ -634,7 +633,7 @@ export async function getPublicFileMetadata(
 /** Bytes of a publicly shared file, authenticated with the API key only. */
 export async function downloadPublicFile(
   options: PublicDriveRequestOptions,
-): Promise<ArrayBuffer> {
+): Promise<Blob> {
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(options.fileId)}`,
     { alt: 'media', supportsAllDrives: 'true', key: options.apiKey },
@@ -645,7 +644,7 @@ export async function downloadPublicFile(
     signal: options.signal,
   });
   await assertDriveResponse(response);
-  return response.arrayBuffer();
+  return response.blob();
 }
 
 function buildPublicHeaders(options: PublicDriveRequestOptions): Headers {

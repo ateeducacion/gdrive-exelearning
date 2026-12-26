@@ -70,7 +70,12 @@ export async function buildEditorBootHtml(
     );
   }
 
-  const html = await response.text();
+  // v4.0.6 resolves this against about:srcdoc, leaving MathJax and save pending.
+  // Newer editors already use the injected base URL.
+  const html = (await response.text()).replace(
+    "window.MATHJAX_BASE_PATH = './app/common/exe_math';",
+    "window.MATHJAX_BASE_PATH = new URL('./app/common/exe_math', document.baseURI).href;",
+  );
   const dom = new DOMParser().parseFromString(html, 'text/html');
 
   const editorBaseHref = new URL(
@@ -125,109 +130,20 @@ export async function buildEditorBootHtml(
   //      tinymce.init() call. See
   //      https://github.com/exelearning/exelearning/issues/1799.
   //   2. Forward Ctrl/Cmd+S to the parent.
-  //   3. Patch the editor's REQUEST_SAVE handler. The v4.0.0 EmbeddingBridge looks
-  //      up project.exportToElpxBlob / project._yjsBridge.exporter.exportToBlob,
-  //      but those methods do not exist in this build (the real export path is
-  //      project.exportToElpxViaYjs → bridge.exportToElpx, which in turn calls
-  //      window.SharedExporters and triggers a browser download instead of
-  //      returning bytes). We replace handleSaveRequest with a version that
-  //      runs SharedExporters directly and posts the bytes back via SAVE_FILE.
-  // EXELEARNING_READY / DOCUMENT_LOADED are still emitted by the editor itself.
   const bridge = dom.createElement('script');
   bridge.textContent = `
 (() => {
   if (window.tinymce && document.baseURI) {
     try { window.tinymce.documentBaseURL = document.baseURI; } catch (_) {}
   }
-  console.log('[gdrive-exelearning][diag]', {
-    href: document.location.href,
-    baseURI: document.baseURI,
-    tinymceDocumentBaseURL: (window.tinymce && window.tinymce.documentBaseURL) || null,
-    tinymceBaseURL: (window.tinymce && window.tinymce.baseURL) || null,
-    ua: navigator.userAgent,
-  });
-  const send = (message) => {
-    try {
-      window.parent.postMessage(message, '*');
-    } catch (error) {
-      console.warn('[gdrive-exelearning] Failed to forward message to parent:', error);
-    }
-  };
   window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      send({ type: 'REQUEST_SAVE', requestId: 'gdrive-exelearning-shortcut-' + Date.now() });
+      // Older editors also trigger a download from the hidden Save button.
+      event.stopImmediatePropagation();
+      window.parent.postMessage({ type: 'REQUEST_SAVE' }, window.__EXE_EMBEDDING_CONFIG__.parentOrigin);
     }
   }, true);
-
-  const waitForReady = () => new Promise((resolve) => {
-    const tick = () => {
-      const ready = window.eXeLearning && window.eXeLearning.ready;
-      if (ready && typeof ready.then === 'function') {
-        ready.then(resolve);
-      } else {
-        setTimeout(tick, 50);
-      }
-    };
-    tick();
-  });
-
-  waitForReady().then(() => {
-    const bridge = window.eXeLearning && window.eXeLearning.app && window.eXeLearning.app.embeddingBridge;
-    if (!bridge) {
-      console.warn('[gdrive-exelearning] EmbeddingBridge missing, save will fail.');
-      return;
-    }
-
-    bridge.handleSaveRequest = async function (requestId) {
-      const project = this.app.project;
-      const yjsBridge = project && project._yjsBridge;
-      const documentManager = yjsBridge && yjsBridge.documentManager;
-
-      if (!window.SharedExporters || typeof window.SharedExporters.createExporter !== 'function') {
-        throw new Error('SharedExporters not available');
-      }
-      if (!documentManager) {
-        throw new Error('Project document manager not available');
-      }
-
-      if (typeof documentManager._updateVersionMetadata === 'function') {
-        try { await documentManager._updateVersionMetadata(); } catch (error) { console.warn('[gdrive-exelearning] _updateVersionMetadata failed:', error); }
-      }
-
-      const exporter = window.SharedExporters.createExporter(
-        'elpx',
-        documentManager,
-        yjsBridge.assetCache,
-        yjsBridge.resourceFetcher,
-        yjsBridge.assetManager,
-      );
-
-      const exportOptions = {};
-      if (window.MermaidPreRenderer && typeof window.MermaidPreRenderer.preRender === 'function') {
-        exportOptions.preRenderMermaid = window.MermaidPreRenderer.preRender.bind(window.MermaidPreRenderer);
-      }
-
-      const result = await exporter.export(exportOptions);
-      if (!result || !result.success || !result.data) {
-        throw new Error((result && result.error) || 'SharedExporters returned no data');
-      }
-
-      const data = result.data;
-      const bytes = data instanceof ArrayBuffer
-        ? data
-        : (ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data);
-      const filename = result.filename || 'project.elpx';
-
-      this.postToParent({
-        type: 'SAVE_FILE',
-        requestId,
-        bytes,
-        filename,
-        size: bytes.byteLength || (data && data.byteLength) || 0,
-      });
-    };
-  });
 })();`;
   dom.body.append(bridge);
 

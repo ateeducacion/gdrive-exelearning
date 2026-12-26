@@ -1,3 +1,7 @@
+import {
+  DEFAULT_LIMITS,
+  readPackage,
+} from '../../vendor/embedding/package-reader.min.js';
 import { requireGoogleApiKey } from '../config';
 import { downloadPublicFile, getPublicFileMetadata } from '../drive/drive-api';
 import {
@@ -6,7 +10,6 @@ import {
 } from '../drive/public-link';
 import { mountPackage } from '../elpx/mount-package';
 import { validatePackage } from '../elpx/package-validator';
-import { readPackage } from '../elpx/zip-reader';
 import { t } from '../i18n';
 import { requiredElement, setEditorTitle } from '../ui/editor-shell';
 import { StatusView } from '../ui/status';
@@ -15,7 +18,7 @@ import { renderErrorCard, renderPublicViewerPage } from '../ui/viewer-shell';
 /**
  * `/view?fileId=…[&resourceKey=…]`: the students-facing, no-login viewer.
  * Downloads a publicly shared `.elpx` with the API key alone and renders it
- * through the same Service Worker runtime as the Drive preview.
+ * through the same isolated reader as the Drive preview.
  */
 export async function renderPublicView(root: HTMLElement): Promise<void> {
   const { fileId, resourceKey } = parsePublicViewParams(
@@ -37,6 +40,12 @@ export async function renderPublicView(root: HTMLElement): Promise<void> {
       throw new Error(t('viewer.downloadForbidden', { name: metadata.name }));
     }
 
+    const size = Number(metadata.size);
+    const max = DEFAULT_LIMITS.maxCompressedBytes;
+    if (size > max) {
+      throw new Error(t('error.packageTooLarge', { size, max }));
+    }
+
     status.set(t('status.downloading'));
     const bytes = await downloadPublicFile({ apiKey, fileId, resourceKey });
 
@@ -47,12 +56,13 @@ export async function renderPublicView(root: HTMLElement): Promise<void> {
       throw new Error(validation.error ?? t('viewer.packageUnreadable'));
     }
 
-    const mounted = await mountPackage(host, {
+    const mounted = mountPackage(host, {
       entries,
+      bytes,
       indexEntry: validation.shape.indexEntry ?? 'index.html',
       filename: metadata.name,
     });
-    window.addEventListener('beforeunload', () => void mounted.teardown());
+    window.addEventListener('beforeunload', mounted.teardown);
     status.set(t('status.loaded'), 'success');
   } catch (error) {
     const message = describePublicViewError(error);

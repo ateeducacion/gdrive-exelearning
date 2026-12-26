@@ -123,6 +123,7 @@ const eo: Messages = {
   'share.workspaceHint':
     'Eble via administranto de Google Workspace limigas “Ĉiu, kiu havas la ligilon”. Vi tamen povas kunhavigi la dosieron kun personoj de via domajno el Google Drive; ili malfermas ĝin per Malfermi per → eXeLearning.',
 
+  'viewer.retry': 'Ne eblis ŝargi la antaŭrigardon. Reprovu.',
   'viewer.errorTitle': 'Ne eblis malfermi ĉi tiun dosieron',
   'viewer.legacyClickEdit': 'Alklaku Redakti por malfermi ĝin en la redaktilo.',
   'viewer.legacyUnsupported':
@@ -168,10 +169,6 @@ const eo: Messages = {
   'error.missingContent': 'Mankas la enhavo de la Drive-dosiero.',
   'error.noUploadSession':
     'Drive ne redonis URL de rekomencebla alŝuta seanco.',
-  'error.swUnavailable':
-    'Service Workers ne disponeblas en ĉi tiu retumila kunteksto.',
-  'error.swInactive': 'La Service Worker de eXeLearning ne estas aktiva.',
-  'error.swRejected': 'La Service Worker rifuzis la mesaĝon.',
   'error.notZip': 'Ne estas ZIP-arkivo',
   'error.zipDecode': 'ZIP-malkodado malsukcesis',
   'error.tooManyEntries': 'La pakaĵo havas pli ol {max} erojn',

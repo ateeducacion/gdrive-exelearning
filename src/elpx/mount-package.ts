@@ -1,38 +1,59 @@
+import '../../vendor/player/exe-external-media-host.min.js';
 import {
-  ensureRuntimeWorker,
-  registerSession,
-  unregisterSession,
-} from '../sw/service-worker-client';
-import { createPackageIframe } from './iframe-renderer';
-import { ViewerSession } from './viewer-session';
+  type PackageInput,
+  PREVIEW_SANDBOX,
+  renderPackage,
+} from '../../vendor/embedding/package-reader.min.js';
+import child from '../../vendor/player/exe-external-media-child.min.js?raw';
+import { EDITOR_PATH } from '../config';
+import { t } from '../i18n';
 
-export interface MountedPackage {
-  teardown: () => Promise<void>;
+declare global {
+  interface Window {
+    exeExternalMediaHost: {
+      deferProviderFrames(html: string): string;
+      attach(
+        frame: HTMLIFrameElement,
+        options: { inline: true; policy: { strict: true } },
+      ): { detach(): void };
+    };
+  }
 }
 
-/**
- * Hands an extracted package to the runtime Service Worker and mounts the
- * sandboxed iframe that renders it. Shared by the Drive preview (`/open`)
- * and the public viewer (`/view`).
- */
-export async function mountPackage(
+export interface MountedPackage {
+  teardown: () => void;
+}
+
+/** Shared reader for /open and /view. No Drive client or credentials enter the frame. */
+export function mountPackage(
   host: HTMLElement,
-  input: {
-    entries: ReadonlyMap<string, Uint8Array>;
-    indexEntry: string;
-    filename: string;
-  },
-): Promise<MountedPackage> {
-  const session = ViewerSession.create(input);
-  const worker = await ensureRuntimeWorker();
-  await registerSession(worker, session);
-  host.replaceChildren(
-    createPackageIframe({
-      runtimeBase: worker.runtimeBase,
-      sessionId: session.id,
-      indexEntry: session.indexEntry,
-      title: input.filename,
-    }),
-  );
-  return { teardown: () => unregisterSession(worker, session.id) };
+  input: PackageInput,
+): MountedPackage {
+  const root = new URL(EDITOR_PATH, document.baseURI).href;
+  const frame = document.createElement('iframe');
+  frame.title = input.filename;
+  frame.className = 'viewer-frame';
+  frame.setAttribute('sandbox', PREVIEW_SANDBOX);
+  host.replaceChildren(frame);
+  const media = window.exeExternalMediaHost.attach(frame, {
+    inline: true,
+    policy: { strict: true },
+  });
+  let dispose: (() => void) | undefined;
+  function teardown() {
+    dispose?.();
+    media.detach();
+    frame.remove();
+  }
+  try {
+    dispose = renderPackage(frame, input, {
+      child,
+      root,
+      retryLabel: t('viewer.retry'),
+    });
+    return { teardown };
+  } catch (error) {
+    teardown();
+    throw error;
+  }
 }

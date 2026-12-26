@@ -43,14 +43,38 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Download eXeLearning editor
-        run: make download-editor EXELEARNING_EDITOR_REF="$(tr -d '[:space:]' < .editor-version)"
+      - name: Check out the matching editor and preview modules
+        uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/exelearning
+          ref: f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b
+          path: .cache/preview-source
+          persist-credentials: false
+
+      - name: Compare the shared preview modules
+        run: make verify-preview EDITOR_SOURCE_DIR=.cache/preview-source
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build the editor used by the viewer tests
+        working-directory: .cache/preview-source
+        run: |
+          bun install --frozen-lockfile
+          OUTPUT_DIR="$GITHUB_WORKSPACE/public/editor" bun run build:static
 
       - name: Build production bundle
         run: npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: ci-client-id.apps.googleusercontent.com
           VITE_GOOGLE_API_KEY: ci-api-key
+
+      - name: Test the isolated Drive viewer
+        run: |
+          npm run verify:player
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:viewer
+          node tests/viewer.mjs firefox
+          node tests/viewer.mjs webkit
 
       - name: Verify production bundle
         run: |

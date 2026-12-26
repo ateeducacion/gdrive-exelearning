@@ -13,6 +13,16 @@ EDITOR_EXTRACT_DIR := $(TMP_DIR)/exelearning-static
 
 .PHONY: download-editor fetch-editor-source build-editor clean-editor build dev lint typecheck test
 
+# Both modules are also shipped in the editor ZIP.
+PREVIEW_MODULES := embedding/EmbeddingClient.js embedding/package-reader.min.js
+.PHONY: sync-preview verify-preview
+sync-preview verify-preview:
+	@set -e; for file in $(PREVIEW_MODULES); do \
+		src="$(EDITOR_SOURCE_DIR)/public/app/$$file"; dest="vendor/$$file"; \
+		if [ "$@" = sync-preview ]; then mkdir -p "$$(dirname "$$dest")"; cp "$$src" "$$dest"; fi; \
+		cmp "$$src" "$$dest"; \
+	done
+
 # Download the prebuilt static editor from a GitHub release. Defaults to the
 # latest tag; override with EXELEARNING_EDITOR_REF=vX.Y.Z if you need a pin.
 download-editor:
