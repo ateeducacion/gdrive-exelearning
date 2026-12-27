@@ -5,11 +5,11 @@ is not required. The installed editor still owns its own editing and preview UI.
 
 * `player/` contains the unmodified eXeLearning external-media 1.2.0-rc.3
   distribution (protocol 1) and verifier from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b/public/app/common/exe_external_media/dist).
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/423dc8271b57895b552db4c70554ca82e026ba05/public/app/common/exe_external_media/dist).
   Copy the four files together and review the pinned build hash in package.json
   when upgrading. Run `npm run verify:player`.
 * `embedding/` contains two unmodified ES modules from
-  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b/public/app/embedding)
+  [eXeLearning #55](https://github.com/ateeducacion/exelearning/tree/423dc8271b57895b552db4c70554ca82e026ba05/public/app/embedding)
   under the project's AGPL license. The client handles editor messages and
   save confirmations. The optional reader includes fflate and its license.
   Drive supplies the player, opaque iframe and the editor root for assets.
@@ -20,7 +20,8 @@ To update those modules, check out the reviewed core revision and run
 reference here and in CI together. Run
 `make verify-preview EDITOR_SOURCE_DIR=../exelearning` to compare the
 files without modifying them. CI builds the test editor from that same
-checkout. Release builds still use the version in `.editor-version`.
+checkout. `make check-editor` checks the client, reader and player in an installed editor.
+Release builds still use the version in `.editor-version`.
 
 ## Browser tests
 

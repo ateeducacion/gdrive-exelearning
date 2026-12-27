@@ -1,12 +1,13 @@
 import {
+  inspectPackage,
   type PackageEntries,
   readPackage,
+  readPackageResponse,
   ZipReadError,
 } from '../../vendor/embedding/package-reader.min.js';
 import { requestAccessToken } from '../auth/google-token-client';
 import { fetchEditableDriveFile } from '../drive/drive-download';
 import { type MountedPackage, mountPackage } from '../elpx/mount-package';
-import { validatePackage } from '../elpx/package-validator';
 import { t } from '../i18n';
 import {
   closeEditor,
@@ -97,7 +98,7 @@ export async function renderViewerMode(
     authButton.hidden = true;
 
     status.set(t('status.fetchingMetadata'));
-    const { metadata, bytes } = await fetchEditableDriveFile({
+    const { metadata, response } = await fetchEditableDriveFile({
       token,
       fileId: ctx.fileId,
       resourceKey: ctx.resourceKey,
@@ -122,6 +123,7 @@ export async function renderViewerMode(
       });
     }
 
+    let bytes: Blob | undefined;
     transitionToEditor = async () => {
       status.set(t('status.openingEditor'));
       teardownViewerSession();
@@ -130,37 +132,32 @@ export async function renderViewerMode(
       await renderEditorMode(root, {
         fileId: ctx.fileId,
         resourceKey: ctx.resourceKey,
-        prefetched: { metadata, bytes },
+        prefetched: bytes ? { metadata, bytes } : undefined,
       });
     };
 
     status.set(t('status.readingPackage'));
-    let validation: ReturnType<typeof validatePackage> | null = null;
-    let entries: PackageEntries | null = null;
+    let entries: PackageEntries | undefined;
+    let indexEntry: string | null = null;
+    let legacy = isLegacyElp;
+    let message = t('viewer.invalidPackage');
     try {
-      const result = await readPackage(bytes);
-      entries = result.entries;
-      validation = validatePackage(entries, metadata.name);
+      bytes = await readPackageResponse(response);
+      ({ entries } = await readPackage(bytes));
+      ({ indexEntry, legacy } = inspectPackage(entries, metadata.name));
+      message = t('viewer.noIndex');
     } catch (error) {
-      if (!(error instanceof ZipReadError)) {
-        throw error;
+      if (!(error instanceof ZipReadError)) throw error;
+      if (error.code === 'PACKAGE_TOO_LARGE') {
+        message = t(error.key, error.params);
       }
-      // Corrupt / not-a-zip: fall through to the not-renderable branch with
-      // the validator's verdict marked as legacy or invalid based on filename.
-      validation = validatePackageFallback(metadata.name);
     }
 
-    if (!validation?.valid || !entries) {
-      const legacy = validation?.legacy ?? isLegacyElp;
-      const message =
-        validation?.error ??
-        (legacy
-          ? t('viewer.legacyUnsupported')
-          : t('viewer.packageUnreadable'));
+    if (!indexEntry || !entries || !bytes) {
       if (legacy) {
         renderLegacyCard(host, {
           filename: metadata.name,
-          message: `${message} ${t('viewer.legacyClickEdit')}`,
+          message: `${t('viewer.legacyUnsupported')} ${t('viewer.legacyClickEdit')}`,
         });
         status.set(t('status.legacyFile'), 'warning');
       } else {
@@ -173,7 +170,7 @@ export async function renderViewerMode(
     mounted = mountPackage(host, {
       entries,
       bytes,
-      indexEntry: validation.shape.indexEntry ?? 'index.html',
+      indexEntry,
       filename: metadata.name,
     });
     status.set(t('status.previewLoaded'), 'success');
@@ -185,29 +182,4 @@ export async function renderViewerMode(
   }
 
   window.addEventListener('beforeunload', teardownViewerSession);
-}
-
-/**
- * Synthetic verdict for the case where the ZIP itself failed to decode. We
- * keep the same shape as `validatePackage` so the renderer branches stay
- * uniform.
- */
-function validatePackageFallback(
-  filename: string,
-): ReturnType<typeof validatePackage> {
-  const isLegacyByExtension = filename.toLowerCase().endsWith('.elp');
-  return {
-    valid: false,
-    legacy: isLegacyByExtension,
-    shape: {
-      indexEntry: null,
-      hasContentXml: false,
-      hasScreenshot: false,
-      hintCount: 0,
-      legacyMarker: null,
-    },
-    error: isLegacyByExtension
-      ? t('viewer.legacyUnsupported')
-      : t('viewer.invalidPackage'),
-  };
 }

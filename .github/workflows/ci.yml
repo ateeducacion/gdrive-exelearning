@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ateeducacion/exelearning
-          ref: f9f05a1f07417a0b24185c6d3e8bee4e07d9d09b
+          ref: 423dc8271b57895b552db4c70554ca82e026ba05
           path: .cache/preview-source
           persist-credentials: false
 
@@ -71,6 +71,7 @@ jobs:
       - name: Test the isolated Drive viewer
         run: |
           npm run verify:player
+          make check-editor
           npx playwright install --with-deps chromium firefox webkit
           npm run test:viewer
           node tests/viewer.mjs firefox

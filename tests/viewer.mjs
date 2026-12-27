@@ -162,9 +162,11 @@ try {
       await page.route('**/editor/index.html', request =>
         request.fulfill({ contentType: 'text/html', body: editorHtml }),
       );
+      await page.evaluate(() => localStorage.setItem('another-project', 'retained'));
       await page.locator('#edit-file').click();
       await page.locator('.editor-frame').waitFor({ state: 'attached' });
       assert.equal(await page.locator('.viewer-frame').count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem('another-project')), 'retained');
       assert.equal(auth.length, 2);
       const editor = page.frameLocator('.editor-frame').locator('body');
       const save = page.locator('#save-drive');
@@ -281,6 +283,10 @@ try {
       assert.equal(uploads.length, 3);
       assert(await warns());
       assert.equal(await page.locator('.saving-modal--visible').count(), 0);
+      await editor.evaluate(() => reply('EXELEARNING_READY'));
+      await page.locator('#save-drive:disabled').waitFor();
+      await editor.press('Control+s');
+      assert.equal(uploads.length, 3);
       version = '1';
       uploads.length = 0;
       // Exercise the installed editor's native save path with the shipped template.

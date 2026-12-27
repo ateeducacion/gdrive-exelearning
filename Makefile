@@ -11,7 +11,7 @@ TMP_DIR := .cache
 EDITOR_ZIP := $(TMP_DIR)/exelearning-static.zip
 EDITOR_EXTRACT_DIR := $(TMP_DIR)/exelearning-static
 
-.PHONY: download-editor fetch-editor-source build-editor clean-editor build dev lint typecheck test
+.PHONY: download-editor fetch-editor-source build-editor clean-editor build dev lint typecheck test check-editor
 
 # Both modules are also shipped in the editor ZIP.
 PREVIEW_MODULES := embedding/EmbeddingClient.js embedding/package-reader.min.js
@@ -48,6 +48,18 @@ download-editor:
 		cp -R "$(EDITOR_EXTRACT_DIR)"/. "$(EDITOR_OUTPUT_DIR)/"; \
 	fi
 
+	@$(MAKE) check-editor
+
+# Releases before the embedding manifest support native save only.
+check-editor:
+	@if [ -f "$(EDITOR_OUTPUT_DIR)/app/embedding/manifest.json" ]; then \
+		node vendor/player/verify.mjs --editor "$(EDITOR_OUTPUT_DIR)" --build-hash 797e815cd079971364f6abc810fac7025c7245cd9bf35432b5a7e53b072dc231 && \
+		cmp vendor/embedding/EmbeddingClient.js "$(EDITOR_OUTPUT_DIR)/app/embedding/EmbeddingClient.js" && \
+		cmp vendor/embedding/package-reader.min.js "$(EDITOR_OUTPUT_DIR)/app/embedding/package-reader.min.js"; \
+	elif [ -s "$(EDITOR_OUTPUT_DIR)/index.html" ] && [ ! -e "$(EDITOR_OUTPUT_DIR)/app/preview.html" ]; then \
+		echo "Legacy editor. Isolated previews and revision confirmation require a newer release." >&2; \
+	else echo "Incomplete eXeLearning editor." >&2; exit 1; fi
+
 # Shallow-clone the editor source. Defaults to the latest release tag; override
 # with EXELEARNING_EDITOR_REF=<branch|tag|commit> + EXELEARNING_EDITOR_REF_TYPE.
 fetch-editor-source:
@@ -66,7 +78,7 @@ fetch-editor-source:
 		git clone --depth 1 --branch "$$REF" "$(EDITOR_REPO_URL).git" "$(EDITOR_SOURCE_DIR)"; \
 	elif [ "$$REF_TYPE" = "commit" ]; then \
 		git clone --depth 1 "$(EDITOR_REPO_URL).git" "$(EDITOR_SOURCE_DIR)"; \
-		cd "$(EDITOR_SOURCE_DIR)" && git checkout "$$REF"; \
+		git -C "$(EDITOR_SOURCE_DIR)" fetch --depth 1 origin "$$REF" && git -C "$(EDITOR_SOURCE_DIR)" checkout --detach FETCH_HEAD; \
 	else \
 		echo "EXELEARNING_EDITOR_REF_TYPE must be branch, tag, or commit"; \
 		exit 1; \
@@ -77,6 +89,7 @@ build-editor:
 	$(MAKE) fetch-editor-source
 	cd "$(EDITOR_SOURCE_DIR)" && bun install
 	cd "$(EDITOR_SOURCE_DIR)" && OUTPUT_DIR="$(EDITOR_OUTPUT_DIR)" bun run build:static
+	@$(MAKE) check-editor
 
 clean-editor:
 	rm -rf "$(EDITOR_SOURCE_DIR)" "$(EDITOR_OUTPUT_DIR)" "$(EDITOR_ZIP)" "$(EDITOR_EXTRACT_DIR)"

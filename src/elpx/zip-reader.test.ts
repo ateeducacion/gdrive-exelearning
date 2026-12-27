@@ -32,6 +32,19 @@ describe('looksLikeZip', () => {
 });
 
 describe('readPackage', () => {
+  it('reads just the thumbnail but applies the whole archive limit', async () => {
+    const screenshot = enc.encode('image');
+    const zip = buildZip({
+      'index.html': enc.encode('<html>Course</html>'),
+      'screenshot.png': screenshot,
+    });
+    const result = await readPackage(zip, undefined, 'screenshot.png');
+    expect([...result.entries]).toEqual([['screenshot.png', screenshot]]);
+    await expect(
+      readPackage(zip, { ...DEFAULT_LIMITS, maxEntries: 1 }, 'screenshot.png'),
+    ).rejects.toMatchObject({ code: 'TOO_MANY_ENTRIES' });
+  });
+
   it('keeps documents as bytes and video as a reusable Blob', async () => {
     const zip = buildZip({
       'index.html': enc.encode('<html></html>'),

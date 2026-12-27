@@ -1,11 +1,11 @@
+import { StaticEditorFrame } from '../../vendor/embedding/EmbeddingClient.js';
 import { requestAccessToken } from '../auth/google-token-client';
-import { APP_BASE_URL } from '../config';
+import { APP_BASE_URL, EDITOR_INDEX_PATH } from '../config';
 import { createFile, type DriveFileMetadata } from '../drive/drive-api';
 import { fetchEditableDriveFile } from '../drive/drive-download';
 import { publishElpxThumbnail } from '../drive/drive-thumbnail';
 import { saveDriveFile } from '../drive/drive-upload';
-import { EditorFrame } from '../editor/editor-frame';
-import { t } from '../i18n';
+import { currentLocale, t } from '../i18n';
 import { confirmOverwriteRemoteChange, SavingModal } from '../ui/dialogs';
 import {
   closeEditor,
@@ -87,7 +87,7 @@ export async function renderEditorMode(
     openButton.hidden = true;
 
     let metadata: DriveFileMetadata;
-    let bytes: Blob;
+    let bytes: Blob | Response;
     if (ctx.prefetched) {
       ({ metadata, bytes } = ctx.prefetched);
     } else {
@@ -98,7 +98,7 @@ export async function renderEditorMode(
         resourceKey,
       });
       metadata = fetched.metadata;
-      bytes = fetched.bytes;
+      bytes = fetched.response;
     }
 
     await openEditor(
@@ -128,16 +128,26 @@ export async function openEditor(
   let file = initial;
   setEditorTitle(root, targetName);
   status.set(t('status.loadingEditor'));
-  const editor = new EditorFrame(requiredElement(root, '#editor-host'), {
-    hideUI: { fileMenu: true, saveButton: true, userMenu: true },
+  const editor = new StaticEditorFrame(requiredElement(root, '#editor-host'), {
+    notReady: t('error.editorNotReady'),
+    frameMissing: t('error.editorFrameMissing'),
+    noBytes: t('error.savePayloadNoBytes'),
   });
   let editable = false;
   let changedDuringImport = false;
   try {
-    await editor.load();
+    await editor.load(EDITOR_INDEX_PATH, currentLocale());
     status.set(t('status.opening'));
     // Installing a project style can change the document before OPEN_FILE_SUCCESS.
     editor.onMessage(message => {
+      if (
+        message.type === 'EXELEARNING_READY' ||
+        message.type === 'DOCUMENT_LOAD_ERROR'
+      ) {
+        editable = false;
+        button.disabled = true;
+        status.set(t('error.editorNotReady'), 'error');
+      }
       if (
         message.type === 'EXELEARNING_EVENT' &&
         message.event === 'PROJECT_DIRTY'
@@ -192,6 +202,7 @@ export async function openEditor(
   }
 
   async function save(): Promise<void> {
+    if (!editable || button.disabled) return;
     button.disabled = true;
     savingModal.showSaving();
     try {
@@ -252,7 +263,7 @@ export async function openEditor(
       savingModal.showError(formatError(error));
       status.set(formatError(error), 'error');
     } finally {
-      button.disabled = false;
+      button.disabled = !editable;
     }
   }
 }

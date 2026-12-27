@@ -31,7 +31,9 @@ export class ZipReadError extends Error {
   constructor(code: ZipReadErrorCode, key: MessageKey, params?: Record<string, string | number>);
 }
 /** Prefer a Blob: stored audio and video are then parts of it, not copies. */
-export function readPackage(archive: Blob | ArrayBuffer, limits?: ZipReadLimits): Promise<ZipReadResult>;
+export function readPackage(archive: Blob | ArrayBuffer, limits?: ZipReadLimits, onlyPath?: string): Promise<ZipReadResult>;
+export function inspectPackage(entries: PackageEntries, filename?: string): { indexEntry: string | null; legacy: boolean };
+export function readPackageResponse(response: Response): Promise<Blob>;
 
 export interface PackageInput {
   entries: PackageEntries;
@@ -40,7 +42,7 @@ export interface PackageInput {
   bytes: Blob | ArrayBuffer;
 }
 
-export function renderPackage(
+export function mountPackage(
   frame: HTMLIFrameElement,
   input: PackageInput,
   options: { child: string; root: string; teacher?: boolean; retryLabel?: string },

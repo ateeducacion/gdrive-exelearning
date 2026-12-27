@@ -1,5 +1,5 @@
+import { readPackage } from '../../vendor/embedding/package-reader.min.js';
 import { ELPX_MIME_TYPE } from '../config';
-import { extractZipEntry } from '../elpx/zip-extract';
 import { updateFileMetadata } from './drive-api';
 
 const SCREENSHOT_PATH = 'screenshot.png';
@@ -20,12 +20,21 @@ export async function publishElpxThumbnail(options: {
   bytes: ArrayBuffer;
 }): Promise<void> {
   try {
-    const screenshot = await extractZipEntry(options.bytes, SCREENSHOT_PATH);
-    await pushThumbnail({
+    const { entries } = await readPackage(
+      options.bytes,
+      undefined,
+      SCREENSHOT_PATH,
+    );
+    const entry = entries.get(SCREENSHOT_PATH);
+    await updateFileMetadata({
       token: options.token,
       fileId: options.fileId,
       resourceKey: options.resourceKey,
-      screenshot,
+      mimeType: ELPX_MIME_TYPE,
+      thumbnail:
+        entry instanceof Uint8Array
+          ? { bytes: entry, mimeType: 'image/png' }
+          : undefined,
     });
   } catch (error) {
     console.warn(
@@ -33,28 +42,4 @@ export async function publishElpxThumbnail(options: {
       error,
     );
   }
-}
-
-async function pushThumbnail(options: {
-  token: string;
-  fileId: string;
-  resourceKey?: string;
-  screenshot: ArrayBuffer | null;
-}): Promise<void> {
-  if (!options.screenshot) {
-    await updateFileMetadata({
-      token: options.token,
-      fileId: options.fileId,
-      resourceKey: options.resourceKey,
-      mimeType: ELPX_MIME_TYPE,
-    });
-    return;
-  }
-  await updateFileMetadata({
-    token: options.token,
-    fileId: options.fileId,
-    resourceKey: options.resourceKey,
-    mimeType: ELPX_MIME_TYPE,
-    thumbnail: { bytes: options.screenshot, mimeType: 'image/png' },
-  });
 }

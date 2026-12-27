@@ -1,6 +1,8 @@
 import {
   DEFAULT_LIMITS,
+  inspectPackage,
   readPackage,
+  readPackageResponse,
 } from '../../vendor/embedding/package-reader.min.js';
 import { requireGoogleApiKey } from '../config';
 import { downloadPublicFile, getPublicFileMetadata } from '../drive/drive-api';
@@ -9,7 +11,6 @@ import {
   parsePublicViewParams,
 } from '../drive/public-link';
 import { mountPackage } from '../elpx/mount-package';
-import { validatePackage } from '../elpx/package-validator';
 import { t } from '../i18n';
 import { requiredElement, setEditorTitle } from '../ui/editor-shell';
 import { StatusView } from '../ui/status';
@@ -47,19 +48,22 @@ export async function renderPublicView(root: HTMLElement): Promise<void> {
     }
 
     status.set(t('status.downloading'));
-    const bytes = await downloadPublicFile({ apiKey, fileId, resourceKey });
+    const response = await downloadPublicFile({ apiKey, fileId, resourceKey });
+    const bytes = await readPackageResponse(response);
 
     status.set(t('status.readingPackage'));
     const { entries } = await readPackage(bytes);
-    const validation = validatePackage(entries, metadata.name);
-    if (!validation.valid) {
-      throw new Error(validation.error ?? t('viewer.packageUnreadable'));
+    const { indexEntry, legacy } = inspectPackage(entries, metadata.name);
+    if (!indexEntry) {
+      throw new Error(
+        legacy ? t('viewer.legacyUnsupported') : t('viewer.noIndex'),
+      );
     }
 
     const mounted = mountPackage(host, {
       entries,
       bytes,
-      indexEntry: validation.shape.indexEntry ?? 'index.html',
+      indexEntry,
       filename: metadata.name,
     });
     window.addEventListener('beforeunload', mounted.teardown);

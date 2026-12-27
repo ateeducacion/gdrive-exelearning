@@ -9,7 +9,7 @@ These are natural-language guidelines for agents to follow when developing the `
 - This project is a **static Vite + TypeScript web app**. Do not add a backend, server-side session storage, server-side secrets, or refresh-token flow.
 - Keep Drive transfers and editor input binary. Only the read-only viewer
   unpacks the archive to display exported pages. Keep its file limits and
-  opaque iframe. For thumbnails use the existing single-entry extractor.
+  opaque iframe. For thumbnails use the shared reader with only `screenshot.png` selected.
   Leave project XML, editing and export to eXeLearning.
 - The app is published at:
   ```text
@@ -223,7 +223,7 @@ These are natural-language guidelines for agents to follow when developing the `
 - `__EXE_EMBEDDING_CONFIG__.hideUI` is the canonical way to hide the editor's
   built-in toolbar (file menu, save button, user menu). Mirror the same list
   with a defensive `display: none !important` style sheet (see
-  `editor-boot.ts` `FORCE_HIDE_SELECTORS`) so a re-render in the editor cannot
+  the shared `StaticEditorFrame` boot style) so a re-render in the editor cannot
   accidentally bring the duplicate "Save" button back. The parent UI must own
   the only "Save" affordance the user sees.
 - After receiving `EXELEARNING_READY`, send a `CONFIGURE` message with the
