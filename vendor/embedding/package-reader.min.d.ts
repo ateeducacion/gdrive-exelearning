@@ -34,6 +34,7 @@ export class ZipReadError extends Error {
 export function readPackage(archive: Blob | ArrayBuffer, limits?: ZipReadLimits, onlyPath?: string): Promise<ZipReadResult>;
 export function inspectPackage(entries: PackageEntries, filename?: string): { indexEntry: string | null; legacy: boolean };
 export function readPackageResponse(response: Response): Promise<Blob>;
+export function fileResponse(file: Blob): Response;
 
 export interface PackageInput {
   entries: PackageEntries;

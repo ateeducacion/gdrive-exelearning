@@ -1,4 +1,5 @@
 import { StaticEditorFrame } from '../../vendor/embedding/EmbeddingClient.js';
+import { fileResponse } from '../../vendor/embedding/package-reader.min.js';
 import { requestAccessToken } from '../auth/google-token-client';
 import { APP_BASE_URL, EDITOR_INDEX_PATH } from '../config';
 import { createFile, type DriveFileMetadata } from '../drive/drive-api';
@@ -86,27 +87,18 @@ export async function renderEditorMode(
     });
     openButton.hidden = true;
 
-    let metadata: DriveFileMetadata;
-    let bytes: Blob | Response;
-    if (ctx.prefetched) {
-      ({ metadata, bytes } = ctx.prefetched);
-    } else {
-      status.set(t('status.fetchingMetadata'));
-      const fetched = await fetchEditableDriveFile({
-        token,
-        fileId,
-        resourceKey,
-      });
-      metadata = fetched.metadata;
-      bytes = fetched.response;
-    }
+    const cached = ctx.prefetched;
+    if (!cached) status.set(t('status.fetchingMetadata'));
+    const { metadata, response } = cached
+      ? { metadata: cached.metadata, response: fileResponse(cached.bytes) }
+      : await fetchEditableDriveFile({ token, fileId, resourceKey });
 
     await openEditor(
       root,
       status,
       token,
       { ...metadata, resourceKey: resourceKey ?? metadata.resourceKey },
-      await bytes.arrayBuffer(),
+      await response.arrayBuffer(),
     );
   }
 }
