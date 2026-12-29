@@ -63,5 +63,11 @@ describe('hasRemoteRevisionChanged', () => {
         modifiedTime: created.modifiedTime,
       }),
     ).toBe(false);
+    expect(
+      hasRemoteRevisionChanged(created, {
+        version: '3',
+        modifiedTime: '2026-12-29T08:32:10.091Z',
+      }),
+    ).toBe(true);
   });
 });
