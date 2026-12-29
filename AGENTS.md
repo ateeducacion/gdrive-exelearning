@@ -168,7 +168,8 @@ These are natural-language guidelines for agents to follow when developing the `
   PATCH /upload/drive/v3/files/{fileId}?uploadType=media
   ```
 - Before saving, compare `headRevisionId` with the open snapshot. Fall back to
-  `version` or `modifiedTime` if either response lacks a binary revision.
+  `modifiedTime` if either response lacks a binary revision. Drive can bump
+  `version` without changing the file contents.
 - If the remote file changed, show overwrite, save as copy, and cancel choices.
 - If `capabilities.canDownload` is false, stop with a clear error.
 - If `capabilities.canEdit` is false, open read-only and disable saving.

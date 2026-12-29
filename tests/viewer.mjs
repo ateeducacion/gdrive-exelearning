@@ -74,7 +74,7 @@ try {
     const uploads = [];
     const writes = [];
     let canEdit = true;
-    let version = '1';
+    let headRevisionId = '1';
     let fail = false;
     page.on('pageerror', error => errors.push(error.message));
     await page.route(/^https:/, async request => {
@@ -101,12 +101,12 @@ try {
       if (url.searchParams.get('alt') === 'media')
         return request.fulfill({ body });
       const copy = url.pathname.endsWith('/copy123456789') ||
-        (upload === 'multipart' && version === '2');
+        (upload === 'multipart' && headRevisionId === '2');
       return request.fulfill({
         json: {
           id: copy ? 'copy123456789' : 'file123456789',
           name: copy ? 'Lesson copy.elpx' : 'Lesson.elpx',
-          version,
+          headRevisionId,
           hasThumbnail: false,
           mimeType: 'application/zip',
           capabilities: { canEdit, canDownload: true },
@@ -249,7 +249,7 @@ try {
       await submit(3);
       await page.locator('.saving-modal__close').click();
       fail = false;
-      version = '2';
+      headRevisionId = '2';
       await submit(4); // Playwright dismisses both dialogs.
       await page.locator('#save-drive:enabled').waitFor();
       assert.equal(uploads.length, 1);
@@ -287,7 +287,7 @@ try {
       await page.locator('#save-drive:disabled').waitFor();
       await editor.press('Control+s');
       assert.equal(uploads.length, 3);
-      version = '1';
+      headRevisionId = '1';
       uploads.length = 0;
       // Exercise the installed editor's native save path with the shipped template.
       await page.unroute('**/editor/index.html');
