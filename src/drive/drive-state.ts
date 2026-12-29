@@ -26,12 +26,11 @@ export function hasRemoteRevisionChanged(
   local: Revision,
   remote: Revision,
 ): boolean {
-  // A thumbnail update can bump the file version without changing the ELPX.
+  // Drive bumps the file version without the ELPX changing: after a thumbnail
+  // update, and by itself seconds after creating a file. So the version is
+  // never compared. A new upload's answer has no headRevisionId yet.
   if (local.headRevisionId && remote.headRevisionId) {
     return local.headRevisionId !== remote.headRevisionId;
-  }
-  if (local.version && remote.version) {
-    return local.version !== remote.version;
   }
 
   if (local.modifiedTime && remote.modifiedTime) {

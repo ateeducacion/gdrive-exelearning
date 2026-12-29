@@ -44,7 +44,6 @@ describe('hasRemoteRevisionChanged', () => {
       version: '2',
       modifiedTime: '2026-01-01T00:00:00Z',
     };
-    expect(hasRemoteRevisionChanged(saved, { version: '3' })).toBe(true);
     expect(
       hasRemoteRevisionChanged(saved, { modifiedTime: '2026-01-02T00:00:00Z' }),
     ).toBe(true);
@@ -53,12 +52,16 @@ describe('hasRemoteRevisionChanged', () => {
     ).toBe(false);
   });
 
-  it('compares Drive versions before modified time', () => {
+  it('ignores the version Drive bumps by itself after creating a file', () => {
+    // Drive's answer to a new upload has no headRevisionId, and seconds later
+    // the version went from 1 to 2 with the same content and modified time.
+    const created = { version: '1', modifiedTime: '2026-12-29T08:31:41.241Z' };
     expect(
-      hasRemoteRevisionChanged(
-        { version: '1', modifiedTime: 'a' },
-        { version: '2', modifiedTime: 'a' },
-      ),
-    ).toBe(true);
+      hasRemoteRevisionChanged(created, {
+        version: '2',
+        headRevisionId: 'r1',
+        modifiedTime: created.modifiedTime,
+      }),
+    ).toBe(false);
   });
 });
