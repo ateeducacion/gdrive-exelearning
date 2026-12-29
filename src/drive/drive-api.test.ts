@@ -79,7 +79,9 @@ describe('downloadPublicFile', () => {
       resourceKey: 'rk',
     });
 
-    expect(new Uint8Array(bytes)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(new Uint8Array(await bytes.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
     const [call] = calls;
     expect(call.url.searchParams.get('alt')).toBe('media');
     expect(call.url.searchParams.get('key')).toBe('K');

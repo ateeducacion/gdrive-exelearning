@@ -1,10 +1,13 @@
+import {
+  inspectPackage,
+  type PackageEntries,
+  readPackage,
+  readPackageResponse,
+  ZipReadError,
+} from '../../vendor/embedding/package-reader.min.js';
 import { requestAccessToken } from '../auth/google-token-client';
-import { ELPX_MIME_TYPE } from '../config';
 import { fetchEditableDriveFile } from '../drive/drive-download';
-import { publishElpxThumbnailFromEntries } from '../drive/drive-thumbnail';
 import { type MountedPackage, mountPackage } from '../elpx/mount-package';
-import { validatePackage } from '../elpx/package-validator';
-import { readPackage, ZipReadError } from '../elpx/zip-reader';
 import { t } from '../i18n';
 import {
   closeEditor,
@@ -76,8 +79,9 @@ export async function renderViewerMode(
     authButton.disabled = true;
     try {
       await openInViewer('none');
-    } catch {
+    } catch (error) {
       if (authButton.hidden) {
+        status.set(formatError(error), 'error');
         return;
       }
       authButton.disabled = false;
@@ -94,14 +98,14 @@ export async function renderViewerMode(
     authButton.hidden = true;
 
     status.set(t('status.fetchingMetadata'));
-    const { metadata, bytes } = await fetchEditableDriveFile({
+    const { metadata, response } = await fetchEditableDriveFile({
       token,
       fileId: ctx.fileId,
       resourceKey: ctx.resourceKey,
     });
     setEditorTitle(root, metadata.name);
 
-    const isLegacyElp = isLegacyElpFilename(metadata.name);
+    const isLegacyElp = metadata.name.toLowerCase().endsWith('.elp');
     const canEdit = isLegacyElp
       ? true
       : metadata.capabilities?.canEdit !== false;
@@ -119,60 +123,41 @@ export async function renderViewerMode(
       });
     }
 
+    let bytes: Blob | undefined;
     transitionToEditor = async () => {
       status.set(t('status.openingEditor'));
-      await teardownViewerSession();
+      teardownViewerSession();
       host.replaceChildren();
       setOpenMode('editor');
       await renderEditorMode(root, {
         fileId: ctx.fileId,
         resourceKey: ctx.resourceKey,
-        prefetched: { metadata, bytes },
+        prefetched: bytes ? { metadata, bytes } : undefined,
       });
     };
 
     status.set(t('status.readingPackage'));
-    let validation: ReturnType<typeof validatePackage> | null = null;
-    let entries: ReadonlyMap<string, Uint8Array> | null = null;
+    let entries: PackageEntries | undefined;
+    let indexEntry: string | null = null;
+    let legacy = isLegacyElp;
+    let message = t('viewer.invalidPackage');
     try {
-      const result = await readPackage(bytes);
-      entries = result.entries;
-      validation = validatePackage(entries, metadata.name);
+      bytes = await readPackageResponse(response);
+      ({ entries } = await readPackage(bytes));
+      ({ indexEntry, legacy } = inspectPackage(entries, metadata.name));
+      message = t('viewer.noIndex');
     } catch (error) {
-      if (!(error instanceof ZipReadError)) {
-        throw error;
+      if (!(error instanceof ZipReadError)) throw error;
+      if (error.code === 'PACKAGE_TOO_LARGE') {
+        message = t(error.key, error.params);
       }
-      // Corrupt / not-a-zip: fall through to the not-renderable branch with
-      // the validator's verdict marked as legacy or invalid based on filename.
-      validation = validatePackageFallback(metadata.name);
     }
 
-    const needsThumbnail = metadata.hasThumbnail !== true;
-    const needsMimeFix = metadata.mimeType !== ELPX_MIME_TYPE;
-    if (entries && (needsThumbnail || needsMimeFix)) {
-      // Backfill on first open so files uploaded to Drive outside this app
-      // (where Drive auto-detects the .elpx as application/zip and shows its
-      // generic ZIP preview) get retagged with our custom MIME plus the
-      // screenshot.png as `thumbnailLink`. Fire-and-forget.
-      void publishElpxThumbnailFromEntries({
-        token,
-        fileId: metadata.id,
-        resourceKey: ctx.resourceKey,
-        entries,
-      });
-    }
-
-    if (!validation?.valid || !entries) {
-      const legacy = validation?.legacy ?? isLegacyElp;
-      const message =
-        validation?.error ??
-        (legacy
-          ? t('viewer.legacyUnsupported')
-          : t('viewer.packageUnreadable'));
+    if (!indexEntry || !entries || !bytes) {
       if (legacy) {
         renderLegacyCard(host, {
           filename: metadata.name,
-          message: `${message} ${t('viewer.legacyClickEdit')}`,
+          message: `${t('viewer.legacyUnsupported')} ${t('viewer.legacyClickEdit')}`,
         });
         status.set(t('status.legacyFile'), 'warning');
       } else {
@@ -182,51 +167,19 @@ export async function renderViewerMode(
       return;
     }
 
-    mounted = await mountPackage(host, {
+    mounted = mountPackage(host, {
       entries,
-      indexEntry: validation.shape.indexEntry ?? 'index.html',
+      bytes,
+      indexEntry,
       filename: metadata.name,
     });
     status.set(t('status.previewLoaded'), 'success');
   }
 
-  async function teardownViewerSession(): Promise<void> {
-    await mounted?.teardown();
+  function teardownViewerSession(): void {
+    mounted?.teardown();
     mounted = null;
   }
 
-  window.addEventListener('beforeunload', () => {
-    // Best-effort cleanup. The SW also drops sessions when the tab closes.
-    void teardownViewerSession();
-  });
-}
-
-function isLegacyElpFilename(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower.endsWith('.elp') && !lower.endsWith('.elpx');
-}
-
-/**
- * Synthetic verdict for the case where the ZIP itself failed to decode. We
- * keep the same shape as `validatePackage` so the renderer branches stay
- * uniform.
- */
-function validatePackageFallback(
-  filename: string,
-): ReturnType<typeof validatePackage> {
-  const isLegacyByExtension = filename.toLowerCase().endsWith('.elp');
-  return {
-    valid: false,
-    legacy: isLegacyByExtension,
-    shape: {
-      indexEntry: null,
-      hasContentXml: false,
-      hasScreenshot: false,
-      hintCount: 0,
-      legacyMarker: null,
-    },
-    error: isLegacyByExtension
-      ? t('viewer.legacyUnsupported')
-      : t('viewer.invalidPackage'),
-  };
+  window.addEventListener('beforeunload', teardownViewerSession);
 }

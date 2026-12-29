@@ -1,3 +1,4 @@
+import { ZipReadError } from '../../vendor/embedding/package-reader.min.js';
 import { t } from '../i18n';
 /**
  * Helpers for the students-facing public link: `<app>/view?fileId=…`.
@@ -49,6 +50,7 @@ export function parsePublicViewParams(
  * for the same advice, so collapse them into one message.
  */
 export function describePublicViewError(error: unknown): string {
+  if (error instanceof ZipReadError) return t(error.key, error.params);
   if (
     error instanceof DriveApiError &&
     (error.status === 403 || error.status === 404)

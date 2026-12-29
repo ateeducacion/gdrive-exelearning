@@ -125,6 +125,7 @@ const ro: Messages = {
   'share.workspaceHint':
     'Administratorul Google Workspace ar putea restricționa „Oricine are linkul”. Poți totuși partaja fișierul cu persoane din domeniul tău din Google Drive; ele îl deschid cu Deschide cu → eXeLearning.',
 
+  'viewer.retry': 'Previzualizarea nu s-a putut încărca. Încearcă din nou.',
   'viewer.errorTitle': 'Nu s-a putut deschide acest fișier',
   'viewer.legacyClickEdit':
     'Dă clic pe Editează pentru a-l deschide în editor.',
@@ -172,10 +173,6 @@ const ro: Messages = {
   'error.missingContent': 'Lipsește conținutul fișierului Drive.',
   'error.noUploadSession':
     'Drive nu a returnat un URL de sesiune de încărcare reluabilă.',
-  'error.swUnavailable':
-    'Service Workerii nu sunt disponibili în acest context de browser.',
-  'error.swInactive': 'Service Workerul eXeLearning nu este activ.',
-  'error.swRejected': 'Service Workerul a respins mesajul.',
   'error.notZip': 'Nu este o arhivă ZIP',
   'error.zipDecode': 'Decodarea ZIP a eșuat',
   'error.tooManyEntries': 'Pachetul are mai mult de {max} intrări',

@@ -123,6 +123,7 @@ const es: Messages = {
   'share.workspaceHint':
     'Puede que el administrador de tu Google Workspace restrinja “Cualquier persona con el enlace”. Aun así puedes compartir el archivo con personas de tu dominio desde Google Drive; lo abren con Abrir con → eXeLearning.',
 
+  'viewer.retry': 'No se pudo cargar la vista previa. Volver a intentarlo.',
   'viewer.errorTitle': 'No se pudo abrir este archivo',
   'viewer.legacyClickEdit': 'Pulsa Editar para abrirlo en el editor.',
   'viewer.legacyUnsupported':
@@ -169,10 +170,6 @@ const es: Messages = {
   'error.missingContent': 'Falta el contenido del archivo de Drive.',
   'error.noUploadSession':
     'Drive no devolvió una URL de sesión de subida reanudable.',
-  'error.swUnavailable':
-    'Los Service Workers no están disponibles en este contexto del navegador.',
-  'error.swInactive': 'El Service Worker de eXeLearning no está activo.',
-  'error.swRejected': 'El Service Worker rechazó el mensaje.',
   'error.notZip': 'No es un archivo ZIP',
   'error.zipDecode': 'Fallo al descomprimir el ZIP',
   'error.tooManyEntries': 'El paquete tiene más de {max} entradas',

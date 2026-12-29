@@ -1,5 +1,5 @@
+import { readPackage } from '../../vendor/embedding/package-reader.min.js';
 import { ELPX_MIME_TYPE } from '../config';
-import { extractZipEntry } from '../elpx/zip-extract';
 import { updateFileMetadata } from './drive-api';
 
 const SCREENSHOT_PATH = 'screenshot.png';
@@ -20,79 +20,26 @@ export async function publishElpxThumbnail(options: {
   bytes: ArrayBuffer;
 }): Promise<void> {
   try {
-    const screenshot = await extractZipEntry(options.bytes, SCREENSHOT_PATH);
-    await pushThumbnail({
-      token: options.token,
-      fileId: options.fileId,
-      resourceKey: options.resourceKey,
-      screenshot,
-    });
-  } catch (error) {
-    console.warn(
-      '[gdrive-exelearning] Failed to publish Drive thumbnail:',
-      error,
+    const { entries } = await readPackage(
+      options.bytes,
+      undefined,
+      SCREENSHOT_PATH,
     );
-  }
-}
-
-/**
- * Same as {@link publishElpxThumbnail} but consumes an already-decoded entry
- * map (so the viewer can backfill thumbnails without re-extracting the zip
- * it already parsed). The `entries` map uses the convention from
- * {@link readPackage} — keys are normalised paths, values are `Uint8Array`.
- */
-export async function publishElpxThumbnailFromEntries(options: {
-  token: string;
-  fileId: string;
-  resourceKey?: string;
-  entries: ReadonlyMap<string, Uint8Array>;
-}): Promise<void> {
-  try {
-    const entry = options.entries.get(SCREENSHOT_PATH);
-    const screenshot = entry ? toArrayBuffer(entry) : null;
-    await pushThumbnail({
-      token: options.token,
-      fileId: options.fileId,
-      resourceKey: options.resourceKey,
-      screenshot,
-    });
-  } catch (error) {
-    console.warn(
-      '[gdrive-exelearning] Failed to publish Drive thumbnail:',
-      error,
-    );
-  }
-}
-
-async function pushThumbnail(options: {
-  token: string;
-  fileId: string;
-  resourceKey?: string;
-  screenshot: ArrayBuffer | null;
-}): Promise<void> {
-  if (!options.screenshot) {
+    const entry = entries.get(SCREENSHOT_PATH);
     await updateFileMetadata({
       token: options.token,
       fileId: options.fileId,
       resourceKey: options.resourceKey,
       mimeType: ELPX_MIME_TYPE,
+      thumbnail:
+        entry instanceof Uint8Array
+          ? { bytes: entry, mimeType: 'image/png' }
+          : undefined,
     });
-    return;
+  } catch (error) {
+    console.warn(
+      '[gdrive-exelearning] Failed to publish Drive thumbnail:',
+      error,
+    );
   }
-  await updateFileMetadata({
-    token: options.token,
-    fileId: options.fileId,
-    resourceKey: options.resourceKey,
-    mimeType: ELPX_MIME_TYPE,
-    thumbnail: { bytes: options.screenshot, mimeType: 'image/png' },
-  });
 }
-
-function toArrayBuffer(view: Uint8Array): ArrayBuffer {
-  return view.buffer.slice(
-    view.byteOffset,
-    view.byteOffset + view.byteLength,
-  ) as ArrayBuffer;
-}
-
-export { ELPX_MIME_TYPE };

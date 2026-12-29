@@ -4,16 +4,13 @@ import {
   getFileMetadata,
   updateFileContent,
 } from './drive-api';
-import {
-  hasRemoteRevisionChanged,
-  type OpenedDriveFileSnapshot,
-} from './drive-state';
+import { hasRemoteRevisionChanged } from './drive-state';
 
 export type SaveConflictResolution = 'overwrite' | 'copy' | 'cancel';
 
 export async function saveDriveFile(options: {
   token: string;
-  snapshot: OpenedDriveFileSnapshot;
+  snapshot: DriveFileMetadata;
   bytes: ArrayBuffer;
   resolveConflict: (metadata: DriveFileMetadata) => SaveConflictResolution;
 }): Promise<DriveFileMetadata | undefined> {

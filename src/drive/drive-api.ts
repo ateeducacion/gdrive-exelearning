@@ -34,6 +34,7 @@ export type DriveFileMetadata = {
   size?: string;
   md5Checksum?: string;
   version?: string;
+  headRevisionId?: string;
   parents?: string[];
   resourceKey?: string;
   webViewLink?: string;
@@ -108,7 +109,7 @@ export async function getFileMetadata(
   const normalized = normalizeFileRequest(fileIdOrOptions, options);
   const fields =
     options?.fields ??
-    'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
+    'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,thumbnailLink,hasThumbnail,capabilities(canDownload,canEdit,canShare)';
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
@@ -129,14 +130,14 @@ export async function getFileMetadata(
 export function downloadFile(
   fileId: string,
   options: DownloadFileOptions,
-): Promise<Blob>;
+): Promise<Response>;
 export function downloadFile(
   options: LegacyDriveRequestOptions,
-): Promise<ArrayBuffer>;
+): Promise<Response>;
 export async function downloadFile(
   fileIdOrOptions: string | LegacyDriveRequestOptions,
   options?: DownloadFileOptions,
-): Promise<Blob | ArrayBuffer> {
+): Promise<Response> {
   const normalized = normalizeFileRequest(fileIdOrOptions, options);
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
@@ -152,9 +153,7 @@ export async function downloadFile(
   });
 
   await assertDriveResponse(response);
-  return typeof fileIdOrOptions === 'string'
-    ? response.blob()
-    : response.arrayBuffer();
+  return response;
 }
 
 export function updateFileContent(
@@ -187,6 +186,8 @@ export async function updateFileContent(
     `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(normalized.fileId)}`,
     {
       uploadType: 'media',
+      fields:
+        'id,name,mimeType,modifiedTime,version,headRevisionId,resourceKey,capabilities(canEdit,canShare)',
       supportsAllDrives: 'true',
     },
   );
@@ -220,7 +221,7 @@ export async function createFile(
     uploadType: 'multipart',
     fields:
       normalized.fields ??
-      'id,name,mimeType,modifiedTime,size,md5Checksum,version,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
+      'id,name,mimeType,modifiedTime,size,md5Checksum,version,headRevisionId,parents,resourceKey,webViewLink,capabilities(canDownload,canEdit,canShare)',
     supportsAllDrives: 'true',
   });
   const metadata = {
@@ -254,7 +255,7 @@ export type UpdateFileMetadataOptions = {
   resourceKey?: string;
   mimeType?: string;
   thumbnail?: {
-    bytes: ArrayBuffer;
+    bytes: Uint8Array;
     mimeType: string;
   };
   signal?: AbortSignal;
@@ -275,7 +276,7 @@ export async function updateFileMetadata(
   if (options.thumbnail) {
     body.contentHints = {
       thumbnail: {
-        image: arrayBufferToUrlSafeBase64(options.thumbnail.bytes),
+        image: bytesToUrlSafeBase64(options.thumbnail.bytes),
         mimeType: options.thumbnail.mimeType,
       },
     };
@@ -310,8 +311,7 @@ export async function updateFileMetadata(
   );
 }
 
-function arrayBufferToUrlSafeBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
+function bytesToUrlSafeBase64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
     binary += String.fromCharCode(bytes[i]);
@@ -634,7 +634,7 @@ export async function getPublicFileMetadata(
 /** Bytes of a publicly shared file, authenticated with the API key only. */
 export async function downloadPublicFile(
   options: PublicDriveRequestOptions,
-): Promise<ArrayBuffer> {
+): Promise<Response> {
   const url = buildDriveUrl(
     `${DRIVE_API_BASE}/files/${encodeURIComponent(options.fileId)}`,
     { alt: 'media', supportsAllDrives: 'true', key: options.apiKey },
@@ -645,7 +645,7 @@ export async function downloadPublicFile(
     signal: options.signal,
   });
   await assertDriveResponse(response);
-  return response.arrayBuffer();
+  return response;
 }
 
 function buildPublicHeaders(options: PublicDriveRequestOptions): Headers {

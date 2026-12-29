@@ -123,6 +123,7 @@ const en = {
   'share.workspaceHint':
     'Your Google Workspace administrator may restrict “Anyone with the link”. You can still share the file with people in your domain from Google Drive; they open it with Open with → eXeLearning.',
 
+  'viewer.retry': 'Preview failed to load. Try again.',
   'viewer.errorTitle': 'Could not open this file',
   'viewer.legacyClickEdit': 'Click Edit to open it in the editor.',
   'viewer.legacyUnsupported':
@@ -166,10 +167,6 @@ const en = {
   'error.missingContent': 'Missing Drive file content.',
   'error.noUploadSession':
     'Drive did not return a resumable upload session URL.',
-  'error.swUnavailable':
-    'Service Workers are not available in this browser context.',
-  'error.swInactive': 'The eXeLearning Service Worker is not active.',
-  'error.swRejected': 'Service Worker rejected the message.',
   'error.notZip': 'Not a ZIP archive',
   'error.zipDecode': 'ZIP decode failed',
   'error.tooManyEntries': 'Package has more than {max} entries',

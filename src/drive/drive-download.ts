@@ -6,7 +6,7 @@ export async function fetchEditableDriveFile(options: {
   resourceKey?: string;
 }): Promise<{
   metadata: Awaited<ReturnType<typeof getFileMetadata>>;
-  bytes: ArrayBuffer;
+  response: Response;
 }> {
   const metadata = await getFileMetadata(options);
 
@@ -16,6 +16,6 @@ export async function fetchEditableDriveFile(options: {
     );
   }
 
-  const bytes = await downloadFile(options);
-  return { metadata, bytes };
+  const response = await downloadFile(options);
+  return { metadata, response };
 }

@@ -26,6 +26,8 @@ Live deploy: <https://exelearning.github.io/gdrive-exelearning/>
   generated `screenshot.png` as the file's Drive thumbnail.
 - **Conflict detection**: if Drive changed the file between open and
   save, the user is offered "overwrite", "save as copy" or "cancel".
+  After a copy, subsequent saves and links use the new file. Thumbnail
+  changes alone do not trigger a conflict when Drive reports a binary revision.
 - **Read-only fallback**: if Drive reports `canEdit=false`, the editor
   opens with the save button disabled.
 - **Public links**: **Share public link** grants "anyone with the link"
@@ -44,7 +46,7 @@ end users see eXeLearning right next to Google's own apps in Drive:
 
 1. Right-click a `.elpx` (or `.elp`) → **Open with → eXeLearning**.
 2. The first time, click **Authorize and open**; subsequent visits go
-   straight to the editor.
+   straight to the reader for ELPX files. Select **Edit in eXeLearning**.
 3. Edit the project. Use the **Save to Drive** button or `Ctrl/Cmd+S`.
 4. Drive metadata (`modifiedTime`, thumbnail, custom mime type) is
    updated to reflect the new content.
@@ -75,9 +77,15 @@ integration), see [`SELF-HOSTING.md`](SELF-HOSTING.md).
 
 ## Contributing
 
-See [`AGENTS.md`](AGENTS.md) for the protocol details (postMessage
-shape, hideUI, srcdoc/`<base>` trick, the `REQUEST_SAVE` patch for
-v4.0.0). PRs welcome.
+See [the editor protocol](AGENTS.md#editor-integration-conventions) and
+[the reader build and tests](vendor/README.md). Drive waits for the editor
+to confirm the file import before enabling the Save button or shortcut.
+Opening a file does not update its metadata. Installing a style during
+import keeps the unsaved warning until the change is saved. Failed or
+cancelled uploads keep the warning too. The pinned v4.0.6 editor supports native save.
+Confirming persistence inside the editor and isolating unsaved previews require
+[eXeLearning #55](https://github.com/ateeducacion/exelearning/pull/55).
+The Drive reader runs independently on both `/open` and `/view`.
 
 ## Issues and Support
 

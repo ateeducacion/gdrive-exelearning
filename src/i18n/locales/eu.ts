@@ -124,6 +124,7 @@ const eu: Messages = {
   'share.workspaceHint':
     'Baliteke zure Google Workspaceko administratzaileak “Esteka duen edonor” mugatzea. Hala ere, fitxategia zure domeinuko pertsonekin parteka dezakezu Google Drivetik; Ireki honekin → eXeLearning bidez irekitzen dute.',
 
+  'viewer.retry': 'Ezin izan da aurrebista kargatu. Saiatu berriro.',
   'viewer.errorTitle': 'Ezin izan da fitxategi hau ireki',
   'viewer.legacyClickEdit': 'Sakatu Editatu editorean irekitzeko.',
   'viewer.legacyUnsupported':
@@ -170,10 +171,6 @@ const eu: Messages = {
   'error.missingContent': 'Driveko fitxategiaren edukia falta da.',
   'error.noUploadSession':
     'Drivek ez du berrekiteko igoera-saioaren URLrik itzuli.',
-  'error.swUnavailable':
-    'Service Workerrak ez daude erabilgarri nabigatzailearen testuinguru honetan.',
-  'error.swInactive': 'eXeLearningen Service Workerra ez dago aktibo.',
-  'error.swRejected': 'Service Workerrak mezua ukatu du.',
   'error.notZip': 'Ez da ZIP fitxategi bat',
   'error.zipDecode': 'ZIP deskonpresioak huts egin du',
   'error.tooManyEntries': 'Paketeak {max} sarrera baino gehiago ditu',

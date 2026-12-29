@@ -1,38 +1,30 @@
+import '../../vendor/player/exe-external-media-host.min.js';
 import {
-  ensureRuntimeWorker,
-  registerSession,
-  unregisterSession,
-} from '../sw/service-worker-client';
-import { createPackageIframe } from './iframe-renderer';
-import { ViewerSession } from './viewer-session';
+  mountPackage as mountReader,
+  type PackageInput,
+} from '../../vendor/embedding/package-reader.min.js';
+import child from '../../vendor/player/exe-external-media-child.min.js?raw';
+import { EDITOR_PATH } from '../config';
+import { t } from '../i18n';
 
 export interface MountedPackage {
-  teardown: () => Promise<void>;
+  teardown: () => void;
 }
 
-/**
- * Hands an extracted package to the runtime Service Worker and mounts the
- * sandboxed iframe that renders it. Shared by the Drive preview (`/open`)
- * and the public viewer (`/view`).
- */
-export async function mountPackage(
+/** Shared reader for /open and /view. No Drive client or credentials enter the frame. */
+export function mountPackage(
   host: HTMLElement,
-  input: {
-    entries: ReadonlyMap<string, Uint8Array>;
-    indexEntry: string;
-    filename: string;
-  },
-): Promise<MountedPackage> {
-  const session = ViewerSession.create(input);
-  const worker = await ensureRuntimeWorker();
-  await registerSession(worker, session);
-  host.replaceChildren(
-    createPackageIframe({
-      runtimeBase: worker.runtimeBase,
-      sessionId: session.id,
-      indexEntry: session.indexEntry,
-      title: input.filename,
-    }),
-  );
-  return { teardown: () => unregisterSession(worker, session.id) };
+  input: PackageInput,
+): MountedPackage {
+  const root = new URL(EDITOR_PATH, document.baseURI).href;
+  const frame = document.createElement('iframe');
+  frame.title = input.filename;
+  frame.className = 'viewer-frame';
+  host.replaceChildren(frame);
+  const teardown = mountReader(frame, input, {
+    child,
+    root,
+    retryLabel: t('viewer.retry'),
+  });
+  return { teardown };
 }
